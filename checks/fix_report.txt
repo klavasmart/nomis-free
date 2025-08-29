@@ -1,0 +1,2 @@
+[*] Fixer finished at 2025-08-27T07:10:40Z
+created: models/fast_model/run_fast_model.sh, lora/train_lora.py, lora/config.json, cli/commands/train.py, scripts/build_faiss_index.py

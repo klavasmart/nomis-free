@@ -1,0 +1,230 @@
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/nomisctl", line 64, in <module>
+    args.func(args)
+  File "/root/nomis_project/cli/nomisctl", line 50, in <lambda>
+    p.set_defaults(func=lambda a: cmd_talk(a))
+                                  ^^^^^^^^^^^
+  File "/root/nomis_project/cli/nomisctl", line 10, in cmd_talk
+    from core.orchestrator import decide_and_run
+ImportError: cannot import name 'decide_and_run' from 'core.orchestrator' (/root/nomis_project/core/orchestrator.py)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 8, in <module>
+    orch = Orchestrator()
+           ^^^^^^^^^^^^^^
+  File "/root/nomis_project/core/orchestrator.py", line 7, in __init__
+    self.memory = MemoryProxy()
+                  ^^^^^^^^^^^^^
+  File "/root/nomis_project/core/memory_proxy.py", line 17, in __init__
+    self.load_retrieval_index()
+  File "/root/nomis_project/core/memory_proxy.py", line 39, in load_retrieval_index
+    self.index = faiss.read_index(self.retrieval_index_file)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/nomis_project/venv/lib/python3.12/site-packages/faiss/swigfaiss_avx512.py", line 11775, in read_index
+    return _swigfaiss_avx512.read_index(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Error in faiss::Index* faiss::read_index(IOReader*, int) at /project/third-party/faiss/faiss/impl/index_read.cpp:680: Error: 'ret == (1)' failed: read error in /root/nomis_project/core/../memory/retrieval_index.faiss: 0 != 1 (Success)
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+Traceback (most recent call last):
+  File "/root/nomis_project/cli/startup_test.py", line 9, in <module>
+    response = orch.talk(f"Nomis startup ({path})", path=path)
+               ^^^^^^^^^
+AttributeError: 'Orchestrator' object has no attribute 'talk'
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/startup_test.py': [Errno 2] No such file or directory

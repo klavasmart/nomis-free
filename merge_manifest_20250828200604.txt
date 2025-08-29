@@ -1,0 +1,116 @@
+EXISTS	/root/nomis_project/README.md
+EXISTS	/root/nomis_project/Makefile
+EXISTS	/root/nomis_project/setup.sh
+EXISTS	/root/nomis_project/env-check.sh
+EXISTS	/root/nomis_project/bootstrap.sh
+EXISTS	/root/nomis_project/prepare_models.sh
+EXISTS	/root/nomis_project/post_install.sh
+EXISTS	/root/nomis_project/config/bootstrap.yaml
+EXISTS	/root/nomis_project/config/service_config.yaml
+EXISTS	/root/nomis_project/config/thresholds.yaml
+EXISTS	/root/nomis_project/logs/env_check.json
+EXISTS	/root/nomis_project/logs/setup-report.json
+EXISTS	/root/nomis_project/core/persona.yaml
+EXISTS	/root/nomis_project/core/persona.schema.json
+EXISTS	/root/nomis_project/core/persona_meta.json
+EXISTS	/root/nomis_project/core/integrity_check.py
+EXISTS	/root/nomis_project/core/reflection.py
+EXISTS	/root/nomis_project/core/response_scheduler.py
+EXISTS	/root/nomis_project/core/deepecho.py
+EXISTS	/root/nomis_project/core/emotion_classifier.py
+EXISTS	/root/nomis_project/core/self_training.py
+EXISTS	/root/nomis_project/core/self_audit.py
+EXISTS	/root/nomis_project/core/memory_maintainer.py
+EXISTS	/root/nomis_project/memory/entries.jsonl
+EXISTS	/root/nomis_project/memory/retrieval.sqlite
+EXISTS	/root/nomis_project/memory/retrieval_index.faiss
+EXISTS	/root/nomis_project/memory/macro_summaries.json
+COPIED_FILE	/root/nomis_project/tests/e2e/.gitkeep	->	/root/nomis_project/memory/migrations/.gitkeep
+COPIED_FILE	/root/nomis_project/memory/migrations/.gitkeep	->	/root/nomis_project/models/fast_model/.gitkeep
+COPIED_FILE	/root/nomis_project/memory/migrations/.gitkeep	->	/root/nomis_project/models/heavy_model/.gitkeep
+EXISTS	/root/nomis_project/models/lora/candidate_YYYYMMDD_x/metadata.json
+EXISTS	/root/nomis_project/models/lora/candidate_YYYYMMDD_x/weights.pt
+EXISTS	/root/nomis_project/models/lora/registry.json
+EXISTS	/root/nomis_project/cli/nomisctl
+COPIED_FILE	/root/nomis_project/memory/migrations/.gitkeep	->	/root/nomis_project/cli/commands/.gitkeep
+EXISTS	/root/nomis_project/ui/tui_dashboard.py
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/ui/web/.gitkeep
+EXISTS	/root/nomis_project/interfaces/adapter_telegram.py
+EXISTS	/root/nomis_project/interfaces/adapter_webhook.py
+EXISTS	/root/nomis_project/interfaces/adapter_voice.py
+EXISTS	/root/nomis_project/infra/watchdog.py
+EXISTS	/root/nomis_project/infra/supervisord.conf
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/infra/backup/.gitkeep
+EXISTS	/root/nomis_project/infra/health_aggregator.py
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/media/generated/.gitkeep
+EXISTS	/root/nomis_project/media/manifest.json
+EXISTS	/root/nomis_project/media/generator/media_generator.py
+EXISTS	/root/nomis_project/tests/unit/.gitkeep
+EXISTS	/root/nomis_project/tests/integration/.gitkeep
+EXISTS	/root/nomis_project/tests/e2e/.gitkeep
+EXISTS	/root/nomis_project/tests/fixtures/.gitkeep
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/ci/github_actions_templates/.gitkeep
+EXISTS	/root/nomis_project/ci/local_runner.sh
+EXISTS	/root/nomis_project/tools/lora_ab_test.py
+EXISTS	/root/nomis_project/tools/load_test.py
+EXISTS	/root/nomis_project/tools/reindex_embeddings.py
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/chronicles/persona_history/.gitkeep
+EXISTS	/root/nomis_project/chronicles/audit_log.md
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/chronicles/self_training_reports/.gitkeep
+EXISTS	/root/nomis_project/observability/metrics_exporter.py
+EXISTS	/root/nomis_project/observability/structured_logging.py
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/observability/grafana/.gitkeep
+EXISTS	/root/nomis_project/governance/roles.yaml
+EXISTS	/root/nomis_project/governance/approvals_api.py
+EXISTS	/root/nomis_project/governance/audit_review_ui.py
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/security/keyring/.gitkeep
+EXISTS	/root/nomis_project/security/backups_keys.json
+EXISTS	/root/nomis_project/security/threat_model.md
+EXISTS	/root/nomis_project/plugins/sample_plugin.py
+EXISTS	/root/nomis_project/plugins/plugin_spec.yaml
+EXISTS	/root/nomis_project/docs/ARCHITECTURE.md
+EXISTS	/root/nomis_project/docs/ROADMAP.md
+EXISTS	/root/nomis_project/docs/OPERATIONS.md
+EXISTS	/root/nomis_project/docs/API.md
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/translation_engine/models_cache/.gitkeep
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/translation_engine/uploads/.gitkeep
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/translation_engine/audio/.gitkeep
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/translation_engine/training_pool/.gitkeep
+EXISTS	/root/nomis_project/translation_engine/db/nomis_translation.sqlite
+EXISTS	/root/nomis_project/translation_engine/src/asr.py
+EXISTS	/root/nomis_project/translation_engine/src/embeddings.py
+EXISTS	/root/nomis_project/translation_engine/src/faiss_index.py
+EXISTS	/root/nomis_project/translation_engine/src/translate.py
+EXISTS	/root/nomis_project/translation_engine/src/postedit_llm.py
+EXISTS	/root/nomis_project/translation_engine/src/semantic_check.py
+EXISTS	/root/nomis_project/translation_engine/src/tts.py
+EXISTS	/root/nomis_project/translation_engine/src/api.py
+EXISTS	/root/nomis_project/translation_engine/src/telegram_bot.py
+EXISTS	/root/nomis_project/translation_engine/src/self_train_loop.py
+EXISTS	/root/nomis_project/translation_engine/src/train_lora.py
+EXISTS	/root/nomis_project/translation_engine/src/utils.py
+EXISTS	/root/nomis_project/translation_engine/config.json
+EXISTS	/root/nomis_project/translation_engine/requirements.txt
+EXISTS	/root/nomis_project/trading/data_ingest.py
+EXISTS	/root/nomis_project/trading/feature_engine.py
+EXISTS	/root/nomis_project/trading/ml_models.py
+EXISTS	/root/nomis_project/trading/backtesting.py
+EXISTS	/root/nomis_project/trading/execution.py
+EXISTS	/root/nomis_project/trading/portfolio_manager.py
+EXISTS	/root/nomis_project/memory/trading_entries.jsonl
+EXISTS	/root/nomis_project/memory/trading_index.faiss
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/models/trading_ml/.gitkeep
+COPIED_FILE	/root/nomis_project/cli/commands/.gitkeep	->	/root/nomis_project/models/trading_dl/.gitkeep
+DIR_OK	/root/nomis_project/memory/migrations
+DIR_OK	/root/nomis_project/models/trading_ml
+DIR_OK	/root/nomis_project/models/trading_dl
+DIR_OK	/root/nomis_project/cli/commands
+DIR_OK	/root/nomis_project/ui/web
+DIR_OK	/root/nomis_project/infra/backup
+DIR_OK	/root/nomis_project/media/generated
+DIR_OK	/root/nomis_project/chronicles/persona_history
+DIR_OK	/root/nomis_project/chronicles/self_training_reports
+DIR_OK	/root/nomis_project/translation_engine/models_cache
+DIR_OK	/root/nomis_project/translation_engine/uploads
+DIR_OK	/root/nomis_project/translation_engine/audio
+DIR_OK	/root/nomis_project/translation_engine/training_pool

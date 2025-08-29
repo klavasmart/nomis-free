@@ -1,0 +1,7 @@
+{
+  "base_model": "models/heavy_model/deepseek-llm-7b-base.Q4_K_M.gguf",
+  "adapter_dir": "lora/adapters/",
+  "epochs": 3,
+  "batch_size": 8,
+  "learning_rate": 1e-4
+}

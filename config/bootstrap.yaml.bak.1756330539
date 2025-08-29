@@ -1,0 +1,2 @@
+echo "profile: full" > config/bootstrap.yaml
+echo "created config/bootstrap.yaml with profile: full"

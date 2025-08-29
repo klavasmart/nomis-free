@@ -1,0 +1,50 @@
+Nomis System Checklist - generated: 2025-08-27 07:08:57Z
+Project dir: /root/nomis_project
+
+[PASS] Project directory: /root/nomis_project
+[PASS] core/ directory
+[PASS] core/persona.txt
+[PASS] core/orchestrator.py
+[PASS] core/memory_proxy.py
+[PASS] core/reflection.py
+[PASS] models/ directory
+[PASS] models/fast_model/ (DeepSeek-Coder)
+[WARN] models/fast_model is empty
+[PASS] models/heavy_model/
+[PASS] GGUF model file(s) in models/heavy_model (count: 1)
+Model found: /root/nomis_project/models/heavy_model/deepseek-llm-7b-base.Q4_K_M.gguf
+[PASS] llama.cpp build bin directory: /root/nomis_project/models/heavy_model/llama.cpp/build/bin
+[PASS] executable: llama-cli
+[PASS] executable: llama-run
+[PASS] executable: llama-server
+[PASS] executable: llama-gguf
+[PASS] executable: llama-cli
+[PASS] memory/ directory
+[WARN] memory/short_term.json
+[WARN] memory/macro_summaries.json
+[WARN] memory/retrieval_index.faiss
+[PASS] memory/continuum/
+[PASS] lora/ directory
+[PASS] lora/adapters/
+[WARN] lora/train_lora.py
+[WARN] lora/config.json
+[PASS] cli/ directory
+[PASS] cli/nomisctl
+[PASS] cli/commands/
+[PASS] cli/commands/talk.py
+[PASS] cli/commands/reflect.py
+[WARN] cli/commands/train.py
+[PASS] cli/commands/recall.py
+[PASS] config/ directory
+[PASS] config/supervisord.conf
+[PASS] config/settings.json
+[PASS] config/paths.env
+[PASS] tests/ directory
+[PASS] tests/test_memory.py
+[PASS] Svitok №8 exists in continuum (one of common names)
+[PASS] Hugging Face token cached
+[PASS] Model file present: deepseek-llm-7b-base.Q4_K_M.gguf (size: 4.0G)
+[PASS] supervisord entries for nomis-fast/nomis-heavy/nomis-memory
+[PASS] core/orchestrator.py (exists)
+
+Summary generated at: 2025-08-27 07:08:57Z

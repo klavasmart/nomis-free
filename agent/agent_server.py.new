@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+# agent_server.py — FastAPI agent wrapper for Nomis (llama-server HTTP first, CLI fallback)
+
+import os
+import shlex
+import subprocess
+import logging
+from pathlib import Path
+from typing import Optional, List
+
+import requests
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+ROOT = Path(__file__).resolve().parents[1]
+LOG = logging.getLogger("nomis.agent")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+# Configurable via env
+LLAMA_BIN = os.environ.get("NOMIS_LLAMA_BIN", str(ROOT / "llama.cpp" / "build" / "bin" / "llama-run"))
+MODEL_PATH = os.environ.get("NOMIS_MODEL_PATH", str(ROOT / "models" / "mistral-7b" / "mistral-7b-instruct-v0.2.Q4_K_M.gguf"))
+MEMORY_API = os.environ.get("NOMIS_MEMORY_API", "http://127.0.0.1:8001")
+LLAMA_SERVER_URL = os.environ.get("NOMIS_LLAMA_SERVER", "http://127.0.0.1:5000/")  # must include trailing slash ok
+LLM_TIMEOUT = int(os.environ.get("NOMIS_LLM_TIMEOUT", "300"))   # seconds for llama calls
+LLM_THREADS = int(os.environ.get("NOMIS_LLM_THREADS", "4"))
+LLM_TEMP = float(os.environ.get("NOMIS_LLM_TEMP", "0.8"))
+
+app = FastAPI(title="Nomis Agent")
+
+class Query(BaseModel):
+    text: str
+
+def _call_llama_server(prompt: str) -> Optional[str]:
+    """Try HTTP llama-server. Return text or raise Exception."""
+    try:
+        LOG.info("Calling llama-server HTTP: %s", LLAMA_SERVER_URL)
+        # POST to root; many llama-server variants take {"prompt": "..."}
+        r = requests.post(LLAMA_SERVER_URL, json={"prompt": prompt}, timeout=LLM_TIMEOUT)
+        r.raise_for_status()
+        # try parse JSON
+        try:
+            j = r.json()
+            # common keys to check
+            for k in ("response", "text", "result", "output"):
+                if k in j and isinstance(j[k], str):
+                    LOG.debug("llama-server returned via key=%s", k)
+                    return j[k].strip()
+            # sometimes full response in 'data' or nested
+            if isinstance(j.get("data"), dict):
+                for k in ("response","text","output"):
+                    if k in j["data"] and isinstance(j["data"][k], str):
+                        return j["data"][k].strip()
+            # fallback: if body is text
+            body = r.text.strip()
+            if body:
+                LOG.debug("llama-server returned text body (non-JSON).")
+                return body
+        except ValueError:
+            # not JSON, return raw text if any
+            body = r.text.strip()
+            if body:
+                return body
+        raise RuntimeError("llama-server returned no usable text")
+    except Exception as e:
+        LOG.warning("llama-server call failed: %s", e)
+        raise
+
+def _call_llama_cli(prompt: str) -> str:
+    """Fallback: call local llama-run CLI. Returns text or raises."""
+    if not Path(LLAMA_BIN).exists() or not Path(MODEL_PATH).exists():
+        raise RuntimeError(f"LLAMA binary or model missing: {LLAMA_BIN} / {MODEL_PATH}")
+    cmd = [
+        LLAMA_BIN,
+        "--threads", str(LLM_THREADS),
+        "--temp", str(LLM_TEMP),
+        MODEL_PATH,
+        "-p", prompt
+    ]
+    LOG.info("Calling LLM CLI: %s ... (timeout=%s)", " ".join(shlex.quote(p) for p in cmd), LLM_TIMEOUT)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=LLM_TIMEOUT)
+        out = (proc.stdout or proc.stderr or "").strip()
+        if proc.returncode != 0:
+            LOG.warning("LLM CLI exited %s; stderr=%s", proc.returncode, proc.stderr.strip()[:1000])
+            if not out:
+                raise RuntimeError(f"LLM CLI failed (rc={proc.returncode})")
+        return out
+    except subprocess.TimeoutExpired:
+        LOG.exception("LLM CLI timeout after %s", LLM_TIMEOUT)
+        raise RuntimeError("LLM CLI timeout")
+    except Exception as e:
+        LOG.exception("LLM CLI call error: %s", e)
+        raise
+
+@app.post("/ask")
+def ask(q: Query):
+    LOG.info("Received /ask text=%s", q.text[:200])
+
+    # 1) retrieve context from memory if available (best-effort)
+    try:
+        mem_res = requests.get(f"{MEMORY_API}/memory", params={"q": q.text}, timeout=10)
+        mem_res.raise_for_status()
+        mem = mem_res.json().get("results", [])
+        context = "\n".join([r.get("text","") for r in mem[:3]])
+    except Exception as e:
+        LOG.warning("Memory retrieval failed (continuing without it): %s", e)
+        context = ""
+
+    # 2) build prompt
+    prompt = f"You are Nomis. Use the context if present.\n\nContext:\n{context}\n\nUser: {q.text}\nNomis:"
+    LOG.debug("Prompt length: %d", len(prompt))
+
+    # 3) try llama-server HTTP first, then CLI
+    out = ""
+    tried = []
+    try:
+        try:
+            out = _call_llama_server(prompt)
+            tried.append("http")
+        except Exception as e_http:
+            LOG.info("llama-server probe returned no usable data, falling back to CLI: %s", e_http)
+            # fallback to CLI
+            out = _call_llama_cli(prompt)
+            tried.append("cli")
+    except Exception as e:
+        LOG.exception("LLM error: %s", e)
+        # return 502 to client with safe message, but still try to save to memory
+        out = f"(LLM error: {e})"
+
+    # 4) save Q/A pair into memory (best-effort)
+    try:
+        requests.post(f"{MEMORY_API}/memory", json={"title":"dialog","text": f"User: {q.text}\nNomis: {out}", "tags":["dialog"]}, timeout=5)
+    except Exception as e:
+        LOG.warning("Failed to save to memory (continuing): %s", e)
+
+    LOG.info("Returning answer (len=%d) via %s", len(out), ",".join(tried) or "none")
+    return {"answer": out}
+
+# Health endpoints
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+@app.get("/ready")
+async def ready():
+    checks = {"memory": False, "llama_http": False, "llama_cli": False}
+    # memory check
+    try:
+        r = requests.get(MEMORY_API + "/health", timeout=2)
+        checks["memory"] = r.status_code == 200
+    except:
+        checks["memory"] = False
+    # llama-server HTTP probe
+    try:
+        r = requests.get(LLAMA_SERVER_URL, timeout=2)
+        checks["llama_http"] = r.status_code == 200
+    except:
+        checks["llama_http"] = False
+    # llama-run presence
+    checks["llama_cli"] = Path(LLAMA_BIN).exists() and Path(MODEL_PATH).exists()
+    return {"ready": all(checks.values()), "checks": checks}

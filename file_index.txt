@@ -1,0 +1,60 @@
+/root/nomis_project/README.md  # Project readme - root description
+/root/nomis_project/Makefile  # Makefile - root build tasks
+/root/nomis_project/setup.sh  # Setup script - root installation
+/root/nomis_project/env-check.sh  # Environment check script
+/root/nomis_project/bootstrap.sh  # Bootstrap script
+/root/nomis_project/prepare_models.sh  # Prepare models script
+/root/nomis_project/post_install.sh  # Post-install script
+/root/nomis_project/config/bootstrap.yaml  # Configuration bootstrap
+/root/nomis_project/config/service_config.yaml  # Service configuration
+/root/nomis_project/config/thresholds.yaml  # Thresholds configuration
+/root/nomis_project/logs/env_check.json  # Environment check log
+/root/nomis_project/logs/setup-report.json  # Setup report log
+/root/nomis_project/core/persona.yaml  # Core persona configuration
+/root/nomis_project/core/persona.schema.json  # Core persona schema
+/root/nomis_project/core/persona_meta.json  # Core persona metadata
+/root/nomis_project/core/integrity_check.py  # Integrity checks
+/root/nomis_project/core/reflection.py  # Reflection engine
+/root/nomis_project/core/response_scheduler.py  # Response scheduler (FastPath/HeavyPath)
+/root/nomis_project/core/deepecho.py  # Deepecho module
+/root/nomis_project/core/emotion_classifier.py  # Emotion classifier
+/root/nomis_project/core/self_training.py  # Self-training module
+/root/nomis_project/core/self_audit.py  # Self-audit module
+/root/nomis_project/core/memory_maintainer.py  # Memory retrieval (SQLite + FAISS)
+/root/nomis_project/memory/entries.jsonl  # Memory entries
+/root/nomis_project/memory/retrieval.sqlite  # SQLite memory storage
+/root/nomis_project/memory/retrieval_index.faiss  # FAISS index
+/root/nomis_project/memory/macro_summaries.json  # Macro summaries
+/root/nomis_project/models/fast_model/  # Fast model folder
+/root/nomis_project/models/heavy_model/  # Heavy model folder
+/root/nomis_project/models/lora/registry.json  # LoRA registry
+/root/nomis_project/cli/  # CLI commands (nomisctl)
+/root/nomis_project/ui/tui_dashboard.py  # TUI dashboard
+/root/nomis_project/interfaces/adapter_telegram.py  # Telegram adapter
+/root/nomis_project/interfaces/adapter_webhook.py  # Webhook adapter
+/root/nomis_project/interfaces/adapter_voice.py  # Voice adapter
+/root/nomis_project/infra/watchdog.py  # Watchdog for health checks
+/root/nomis_project/infra/supervisord.conf  # Supervisord configuration
+/root/nomis_project/infra/health_aggregator.py  # Health aggregator
+/root/nomis_project/media/generator/media_generator.py  # Media generator
+/root/nomis_project/media/manifest.json  # Media manifest
+/root/nomis_project/tests/  # Unit, integration, e2e tests
+/root/nomis_project/tools/lora_ab_test.py  # LoRA A/B testing
+/root/nomis_project/tools/load_test.py  # Load testing
+/root/nomis_project/tools/reindex_embeddings.py  # Reindex embeddings
+/root/nomis_project/chronicles/audit_log.md  # Audit log
+/root/nomis_project/translation_engine/db/nomis_translation.sqlite  # Translation SQLite DB
+/root/nomis_project/translation_engine/src/asr.py  # ASR module
+/root/nomis_project/translation_engine/src/embeddings.py  # Embedding lookup
+/root/nomis_project/translation_engine/src/faiss_index.py  # FAISS index module
+/root/nomis_project/translation_engine/src/translate.py  # MT module
+/root/nomis_project/translation_engine/src/postedit_llm.py  # LLM post-edit module
+/root/nomis_project/translation_engine/src/semantic_check.py  # Semantic check module
+/root/nomis_project/translation_engine/src/tts.py  # TTS module
+/root/nomis_project/translation_engine/src/api.py  # Translation engine API
+/root/nomis_project/translation_engine/src/telegram_bot.py  # Translation Telegram bot
+/root/nomis_project/translation_engine/src/self_train_loop.py  # Self-training loop
+/root/nomis_project/translation_engine/src/train_lora.py  # LoRA training
+/root/nomis_project/translation_engine/src/utils.py  # Utility functions
+/root/nomis_project/translation_engine/config.json  # Translation engine configuration
+/root/nomis_project/translation_engine/requirements.txt  # Translation engine requirements

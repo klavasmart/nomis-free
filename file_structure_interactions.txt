@@ -1,0 +1,276 @@
+=== Nomis / Naura Ecosystem Structure & Interactions ===
+
+--- ROOT ---
+/root/nomis_project/Makefile
+    Comment: Makefile - root build tasks
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/README.md
+    Comment: Project readme - root description
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/bootstrap.sh
+    Comment: Bootstrap script
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/env-check.sh
+    Comment: Environment check script
+    Status: PRESUMED WORKING
+
+/root/nomis_project/post_install.sh
+    Comment: Post-install script
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/prepare_models.sh
+    Comment: Prepare models script
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/setup.sh
+    Comment: Setup script - root installation
+    Status: FILLED WITH PLACEHOLDER
+
+--- CONFIGURATION ---
+/root/nomis_project/config/bootstrap.yaml
+    Comment: Configuration bootstrap
+    Status: PRESUMED WORKING
+
+/root/nomis_project/config/service_config.yaml
+    Comment: Service configuration
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/config/thresholds.yaml
+    Comment: Thresholds configuration
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/persona.schema.json
+    Comment: Core persona schema
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/persona.yaml
+    Comment: Core persona configuration
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/persona_meta.json
+    Comment: Core persona metadata
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/translation_engine/config.json
+    Comment: Translation engine configuration
+    Status: FILLED WITH PLACEHOLDER
+
+--- CORE ---
+/root/nomis_project/core/deepecho.py
+    Comment: Deepecho module
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/emotion_classifier.py
+    Comment: Emotion classifier
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/integrity_check.py
+    Comment: Integrity checks
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/memory_maintainer.py
+    Comment: Memory retrieval (SQLite + FAISS)
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - memory/retrieval.sqlite
+        - memory/retrieval_index.faiss
+
+/root/nomis_project/core/reflection.py
+    Comment: Reflection engine
+    Status: PRESUMED WORKING
+    Interacts with:
+        - core/self_training.py
+        - core/memory_maintainer.py
+
+/root/nomis_project/core/response_scheduler.py
+    Comment: Response scheduler (FastPath/HeavyPath)
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/self_audit.py
+    Comment: Self-audit module
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/core/self_training.py
+    Comment: Self-training module
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - core/memory_maintainer.py
+        - translation_engine/src/self_train_loop.py
+
+--- MEMORY ---
+/root/nomis_project/memory/entries.jsonl
+    Comment: Memory entries
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/memory/macro_summaries.json
+    Comment: Macro summaries
+    Status: PRESUMED WORKING
+
+/root/nomis_project/memory/retrieval.sqlite
+    Comment: SQLite memory storage
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/memory/retrieval_index.faiss
+    Comment: FAISS index
+    Status: PRESUMED WORKING
+
+--- MODELS ---
+/root/nomis_project/models/fast_model/
+    Comment: Fast model folder
+    Status: PRESENT FOLDER
+
+/root/nomis_project/models/heavy_model/
+    Comment: Heavy model folder
+    Status: PRESENT FOLDER
+
+/root/nomis_project/models/lora/registry.json
+    Comment: LoRA registry
+    Status: FILLED WITH PLACEHOLDER
+
+--- CLI & UI ---
+/root/nomis_project/cli/
+    Comment: CLI commands (nomisctl)
+    Status: PRESENT FOLDER
+
+/root/nomis_project/ui/tui_dashboard.py
+    Comment: TUI dashboard
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - core/reflection.py
+        - core/response_scheduler.py
+
+--- INTERFACES ---
+/root/nomis_project/interfaces/adapter_telegram.py
+    Comment: Telegram adapter
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - core/response_scheduler.py
+
+/root/nomis_project/interfaces/adapter_voice.py
+    Comment: Voice adapter
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - core/response_scheduler.py
+
+/root/nomis_project/interfaces/adapter_webhook.py
+    Comment: Webhook adapter
+    Status: FILLED WITH PLACEHOLDER
+    Interacts with:
+        - core/response_scheduler.py
+
+--- INFRASTRUCTURE ---
+/root/nomis_project/infra/health_aggregator.py
+    Comment: Health aggregator
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/infra/supervisord.conf
+    Comment: Supervisord configuration
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/infra/watchdog.py
+    Comment: Watchdog for health checks
+    Status: FILLED WITH PLACEHOLDER
+
+--- MEDIA ---
+/root/nomis_project/media/generator/media_generator.py
+    Comment: Media generator
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/media/manifest.json
+    Comment: Media manifest
+    Status: FILLED WITH PLACEHOLDER
+
+--- TESTS & TOOLS ---
+/root/nomis_project/tests/
+    Comment: Unit, integration, e2e tests
+    Status: PRESENT FOLDER
+
+/root/nomis_project/tools/load_test.py
+    Comment: Load testing
+    Status: PRESUMED WORKING
+
+/root/nomis_project/tools/lora_ab_test.py
+    Comment: LoRA A/B testing
+    Status: PRESUMED WORKING
+
+/root/nomis_project/tools/reindex_embeddings.py
+    Comment: Reindex embeddings
+    Status: PRESUMED WORKING
+
+--- TRANSLATION ENGINE ---
+/root/nomis_project/translation_engine/db/nomis_translation.sqlite
+    Comment: Translation SQLite DB
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/translation_engine/requirements.txt
+    Comment: Translation engine requirements
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/translation_engine/src/api.py
+    Comment: Translation engine API
+    Status: PRESUMED WORKING
+    Interacts with:
+        - translation_engine/db/nomis_translation.sqlite
+        - translation_engine/src/translate.py
+
+/root/nomis_project/translation_engine/src/asr.py
+    Comment: ASR module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/embeddings.py
+    Comment: Embedding lookup
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/faiss_index.py
+    Comment: FAISS index module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/postedit_llm.py
+    Comment: LLM post-edit module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/self_train_loop.py
+    Comment: Self-training loop
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/semantic_check.py
+    Comment: Semantic check module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/telegram_bot.py
+    Comment: Translation Telegram bot
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/train_lora.py
+    Comment: LoRA training
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/translate.py
+    Comment: MT module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/tts.py
+    Comment: TTS module
+    Status: PRESUMED WORKING
+
+/root/nomis_project/translation_engine/src/utils.py
+    Comment: Utility functions
+    Status: PRESUMED WORKING
+
+--- LOGS & CHRONICLES ---
+/root/nomis_project/chronicles/audit_log.md
+    Comment: Audit log
+    Status: FILLED WITH PLACEHOLDER
+
+/root/nomis_project/logs/env_check.json
+    Comment: Environment check log
+    Status: PRESUMED WORKING
+
+/root/nomis_project/logs/setup-report.json
+    Comment: Setup report log
+    Status: PRESUMED WORKING
+
+=== End of Ecosystem Report ===

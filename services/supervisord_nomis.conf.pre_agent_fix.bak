@@ -1,0 +1,40 @@
+[unix_http_server]
+file=/tmp/supervisord_nomis.sock
+
+[supervisord]
+logfile=/root/nomis_project/logs/supervisord.log
+pidfile=/tmp/supervisord_nomis.pid
+childlogdir=/root/nomis_project/logs
+
+[rpcinterface:supervisor]
+supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
+
+[supervisorctl]
+serverurl=unix:///tmp/supervisord_nomis.sock
+
+[program:memory_engine]
+command=/root/nomis_project/memory_engine/venv/bin/uvicorn memory_server:app --host 127.0.0.1 --port 8001
+directory=/root/nomis_project/memory_engine
+autostart=true
+autorestart=true
+stderr_logfile=/root/nomis_project/logs/memory_engine.log
+stdout_logfile=/root/nomis_project/logs/memory_engine.log
+priority=10
+
+[program:agent]
+command=/root/nomis_project/agent/venv/bin/uvicorn agent_server:app --host 127.0.0.1 --port 8002
+directory=/root/nomis_project/agent
+autostart=true
+autorestart=true
+stderr_logfile=/root/nomis_project/logs/agent.log
+stdout_logfile=/root/nomis_project/logs/agent.log
+priority=20
+
+[program:jan]
+command=/root/nomis_project/jan/venv/bin/uvicorn mini_app:app --host 127.0.0.1 --port 8080
+directory=/root/nomis_project/jan
+autostart=false
+autorestart=true
+stderr_logfile=/root/nomis_project/logs/jan.log
+stdout_logfile=/root/nomis_project/logs/jan.log
+priority=30

@@ -1,0 +1,20 @@
+=== Этап 0: Подготовка окружения ===
+[RUN] python3 -m venv /root/nomis_project/venv
+[RUN] source /root/nomis_project/venv/bin/activate && pip install --upgrade pip
+[ERROR] Command failed: source /root/nomis_project/venv/bin/activate && pip install --upgrade pip
+[RUN] pip install fastapi uvicorn torch transformers faiss-cpu
+[RUN] mkdir -p /root/nomis_project/logs /root/nomis_project/config
+Этап 0 завершён ✅
+=== Этап 0: Подготовка окружения ===
+[RUN] python3 -m venv /root/nomis_project/venv
+[RUN] /root/nomis_project/venv/bin/python3 -m pip install --upgrade pip
+[RUN] /root/nomis_project/venv/bin/python3 -m pip install fastapi uvicorn torch transformers faiss-cpu
+[RUN] mkdir -p /root/nomis_project/logs /root/nomis_project/config
+Этап 0 завершён ✅
+=== Этап 1: Ядро личности ===
+persona.txt уже существует: /root/nomis_project/core/persona.txt
+reflection.py найден.
+Этап core завершён
+=== Этап reflect: запускаем авто-рефлексию ===
+[RUN] /root/nomis_project/venv/bin/python3 -c "from core.reflection import reflect_and_update; print(reflect_and_update())"
+Этап reflect завершён

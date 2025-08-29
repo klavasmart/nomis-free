@@ -1,0 +1,6 @@
+# Data sources placeholder
+sources:
+  - name: Binance
+    type: crypto
+  - name: YahooFinance
+    type: stocks

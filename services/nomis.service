@@ -1,0 +1,15 @@
+[Unit]
+Description=Nomis / Naura user services (wrapper)
+After=network.target
+
+[Service]
+Type=simple
+User=%u
+WorkingDirectory=%h/nomis_project
+ExecStart=%h/nomis_project/bin/nomisctl start
+ExecStop=%h/nomis_project/bin/nomisctl stop
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,22 @@
+profile: full
+
+# LLM и движки
+llm:
+  model_path: /root/nomis_project/models/active.gguf
+  engine: llama-run
+  quantized: true
+voice:
+  tts_engine: RHVoice
+  stt_engine: Whisper
+  input_device: default
+  output_device: default
+memory:
+  engine: sqlite
+  db_path: /root/nomis_project/data/nomis_memory.db
+  autosave_interval_sec: 30
+logs:
+  level: info
+  path: logs/nomis.log
+misc:
+  auto_start: true
+  max_threads: 8

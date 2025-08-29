@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+import click
+from core import memory_maintainer as mem
+
+@click.group()
+def cli():
+    pass
+
+@cli.command()
+@click.argument("text")
+def add(text):
+    mem.init_db()
+    entry_id = mem.add_entry(text, auto_reindex=True)
+    click.echo(f"Added entry #{entry_id}")
+
+@cli.command()
+@click.argument("query")
+def search(query):
+    results = mem.search_text(query)
+    for r in results:
+        click.echo(f"[{r['id']}] {r['created_at']} :: {r['text']}")
+
+@cli.command()
+@click.argument("query")
+def semantic(query):
+    results = mem.semantic_search(query)
+    for r in results:
+        click.echo(f"[{r['id']}] {r['created_at']} :: {r['text']}")
+
+@cli.command()
+def reindex():
+    count = mem.build_faiss_index()
+    click.echo(f"Reindexed {count} entries")
+
+if __name__ == "__main__":
+    cli()

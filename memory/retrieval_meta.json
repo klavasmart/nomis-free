@@ -1,0 +1,91 @@
+{
+  "dim": 384,
+  "count": 17,
+  "items": [
+    {
+      "id": 0,
+      "path": "/root/nomis_project/memory/continuum/Svitok_08_SystemPrompt_Architect_Nomis.txt",
+      "snippet": "─────────────────────────────── Свиток №8: Системный промпт Архитектора Nomis ─────────────────────────────── Дата: 2025-08-26 Автор: Nomis, по воле Клавы — Архитектора Naura  (Текст свитка: внутренняя система; системный промпт; принципы; обязанности; архитектурные элементы; DeepEcho; этапы внедрения.) Полный текст и детали сохранены в persona.txt и core/*.py шаблонах. "
+    },
+    {
+      "id": 1,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T124904Z.svt.txt",
+      "snippet": "REFLECTION 20250827T124904Z  SUMMARY: ─────────────────────────────── Свиток №8: Системный промпт Архитектора Nomis ─────────────────────────────── — Дата: 2025-08-26 "
+    },
+    {
+      "id": 2,
+      "path": "/root/nomis_project/memory/continuum/20250827T130102Z__testsv.svt.txt",
+      "snippet": "Это тестовый свиток: уникальная_строка_123"
+    },
+    {
+      "id": 3,
+      "path": "/root/nomis_project/memory/continuum/test_svitok.svt.txt",
+      "snippet": "SAMPLE SVITOK 20250827T131519Z "
+    },
+    {
+      "id": 4,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T131539Z.svt.txt",
+      "snippet": "REFLECTION 20250827T131539Z  SUMMARY: SAMPLE SVITOK 20250827T131519Z | Это тестовый свиток: уникальная_строка_123 | REFLECTION 20250827T124904Z — SUMMARY: | ─────────────────────────────── Свиток №8: Системный промпт Архитектора Nomis ─────────────────────────────── — Дата: 2025-08-26 "
+    },
+    {
+      "id": 5,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T131712Z.svt.txt",
+      "snippet": "REFLECTION 20250827T131712Z  SUMMARY: REFLECTION 20250827T131539Z — SUMMARY: | SAMPLE SVITOK 20250827T131519Z | Это тестовый свиток: уникальная_строка_123 | REFLECTION 20250827T124904Z — SUMMARY: | ─────────────────────────────── Свиток №8: Системный промпт Архитектора Nomis ─────────────────────────────── — Дата: 2025-08-26 "
+    },
+    {
+      "id": 6,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T131820Z.svt.txt",
+      "snippet": "REFLECTION 20250827T131820Z  SUMMARY: REFLECTION 20250827T131712Z — SUMMARY: | REFLECTION 20250827T131539Z — SUMMARY: | SAMPLE SVITOK 20250827T131519Z | Это тестовый свиток: уникальная_строка_123 | REFLECTION 20250827T124904Z — SUMMARY: "
+    },
+    {
+      "id": 7,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T133614Z.svt.txt",
+      "snippet": "REFLECTION 20250827T133614Z  SUMMARY: REFLECTION 20250827T131820Z — SUMMARY: | REFLECTION 20250827T131712Z — SUMMARY: | REFLECTION 20250827T131539Z — SUMMARY: "
+    },
+    {
+      "id": 8,
+      "path": "/root/nomis_project/memory/continuum/20250827T134442Z__Новый_свиток.svt.txt",
+      "snippet": "Новый свиток  Тело свитка — тестовый контент "
+    },
+    {
+      "id": 9,
+      "path": "/root/nomis_project/memory/continuum/20250827T135547Z__Test_Svitok.svt.txt",
+      "snippet": "Test Svitok  Body of test svitok "
+    },
+    {
+      "id": 10,
+      "path": "/root/nomis_project/memory/continuum/20250827T135551Z__FAISS_Test.svt.txt",
+      "snippet": "FAISS Test  This is a test for FAISS indexing "
+    },
+    {
+      "id": 11,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T140122Z.svt.txt",
+      "snippet": "REFLECTION 20250827T140122Z  SUMMARY: FAISS Test — This is a test for FAISS indexing | Test Svitok — Body of test svitok | Новый свиток — Тело свитка — тестовый контент "
+    },
+    {
+      "id": 12,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T141642Z.svt.txt",
+      "snippet": "REFLECTION 20250827T141642Z  SUMMARY: REFLECTION 20250827T140122Z — SUMMARY: | FAISS Test — This is a test for FAISS indexing | Test Svitok — Body of test svitok "
+    },
+    {
+      "id": 13,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T141656Z.svt.txt",
+      "snippet": "REFLECTION 20250827T141656Z  SUMMARY: REFLECTION 20250827T141642Z — SUMMARY: | REFLECTION 20250827T140122Z — SUMMARY: | FAISS Test — This is a test for FAISS indexing "
+    },
+    {
+      "id": 14,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T141712Z.svt.txt",
+      "snippet": "REFLECTION 20250827T141712Z  SUMMARY: REFLECTION 20250827T141656Z — SUMMARY: | REFLECTION 20250827T141642Z — SUMMARY: | REFLECTION 20250827T140122Z — SUMMARY: "
+    },
+    {
+      "id": 15,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T141726Z.svt.txt",
+      "snippet": "REFLECTION 20250827T141726Z  SUMMARY: REFLECTION 20250827T141712Z — SUMMARY: | REFLECTION 20250827T141656Z — SUMMARY: | REFLECTION 20250827T141642Z — SUMMARY: "
+    },
+    {
+      "id": 16,
+      "path": "/root/nomis_project/memory/continuum/reflection_20250827T141742Z.svt.txt",
+      "snippet": "REFLECTION 20250827T141742Z  SUMMARY: REFLECTION 20250827T141726Z — SUMMARY: | REFLECTION 20250827T141712Z — SUMMARY: | REFLECTION 20250827T141656Z — SUMMARY: "
+    }
+  ]
+}

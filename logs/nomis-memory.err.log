@@ -1,0 +1,74 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ImportError: cannot import name 'ensure_memory_files' from 'core.memory_proxy' (/root/nomis_project/core/memory_proxy.py)
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/core/memory_proxy.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/core/memory_proxy.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/core/memory_proxy.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/core/memory_proxy.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory
+python3: can't open file '/root/nomis_project/~/nomis_project/cli/init_memory.py': [Errno 2] No such file or directory

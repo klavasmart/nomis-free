@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+models/*
+!.gitkeep
+.env
+infra/backup/

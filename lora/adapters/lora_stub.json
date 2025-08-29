@@ -1,0 +1,5 @@
+{
+  "trained_on": "../memory/continuum",
+  "epochs": 1,
+  "note": "PEFT pipeline not executed in stub mode"
+}

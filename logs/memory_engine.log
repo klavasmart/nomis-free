@@ -1,0 +1,767 @@
+INFO:     Started server process [61531]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     127.0.0.1:40840 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BA%D0%B0%D0%B6%D0%B8%2C+%D1%81%D0%BA%D0%BE%D0%BB%D1%8C%D0%BA%D0%BE+%D0%B1%D1%83%D0%B4%D0%B5%D1%82+2%2B2%3F&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38020 - "POST /ask HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57604 - "GET /docs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35244 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43630 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50624 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56086 - "GET /memory?q=2+2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50818 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37454 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     Started server process [150201]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [150201]
+INFO:     Started server process [150415]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [150415]
+INFO:     Started server process [150653]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     Started server process [150789]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [150789]
+INFO:     Started server process [150862]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [150862]
+INFO:     Started server process [151145]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+INFO:     127.0.0.1:55496 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D0%9D%D0%BE%D0%BC%D0%B8%D1%81%21&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52366 - "GET /memory?q=%D0%A0%D0%B0%D1%81%D1%81%D0%BA%D0%B0%D0%B6%D0%B8+%D0%BE+%D1%81%D0%B5%D0%B1%D0%B5%2C+%D0%9D%D0%BE%D0%BC%D0%B8%D1%81&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44056 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50644 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39446 - "GET /memory?q=POST+%2Fv1%2Fchat%2Fcompletions+%E2%80%94+OpenAI-style+chat&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42124 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40570 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40584 - "GET /memory?q=POST+%2Fv1%2Fchat%2Fcompletions+%E2%80%94+OpenAI-style+chat&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36708 - "GET /memory?q=%D0%A2%D0%B5%D1%81%D1%82%3A+%D1%81%D0%BA%D0%BE%D0%BB%D1%8C%D0%BA%D0%BE+%D0%B1%D1%83%D0%B4%D0%B5%D1%82+2%2B2%3F HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42202 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41648 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56160 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56348 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48040 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57272 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51484 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55466 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53826 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43034 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48786 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:32844 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55026 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36374 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45940 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38288 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59960 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37840 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55248 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35516 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46444 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55194 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60124 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:32860 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35368 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37012 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53196 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49696 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40578 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39434 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37144 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49680 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60894 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33902 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45896 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45074 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57312 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39312 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36378 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51086 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33192 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50154 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53250 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46328 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33732 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44632 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60854 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59288 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42294 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51580 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45834 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60132 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42834 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35202 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60946 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45970 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49160 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40078 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52572 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48420 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50302 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37262 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36022 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41812 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41624 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52836 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57722 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36686 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59774 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50012 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46216 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54770 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40818 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52660 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33316 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55548 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44466 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41316 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44666 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56900 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53236 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53204 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34272 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49094 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55604 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34232 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55662 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41398 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58958 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36344 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36052 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60132 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37876 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33518 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45864 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49758 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60894 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59122 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52066 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38110 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35312 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59888 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39686 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55488 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57096 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44744 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38884 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39804 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51502 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45168 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33892 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33240 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48332 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51422 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50254 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36396 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38906 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34766 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43566 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33236 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52230 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33764 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36774 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48734 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35720 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57116 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48004 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45386 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46268 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:32904 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45878 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56638 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35710 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53630 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38728 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36016 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56470 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50988 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51080 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45890 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50756 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46732 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48926 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35696 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37864 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40396 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41440 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56894 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34438 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60348 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43562 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43700 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57776 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55866 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45330 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44056 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51188 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47800 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49384 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41896 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36590 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56082 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55064 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50562 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44360 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39056 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51140 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47426 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57762 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39558 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42334 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33656 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53040 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57606 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33812 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34572 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54384 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33508 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48298 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58442 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39230 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35420 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44060 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59964 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60634 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40532 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40150 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54638 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38956 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43892 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39338 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51564 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49898 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37660 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57926 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58218 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39072 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44378 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37884 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39208 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53452 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37600 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53156 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37732 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57910 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56712 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49946 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59146 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49560 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39784 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35786 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50568 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39904 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47918 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36918 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56556 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47612 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34644 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46862 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36652 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55938 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50728 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39300 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34562 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51318 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38982 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47888 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37086 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34066 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42354 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58382 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39318 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45332 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57692 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59644 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58444 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33006 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58452 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47812 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59754 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42562 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57844 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37488 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34752 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56038 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38338 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36196 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54248 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57214 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38490 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46430 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58806 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54992 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57438 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46386 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47036 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49106 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50390 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44766 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54154 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58778 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49822 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40892 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42018 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55828 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60008 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60782 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60262 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48626 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46082 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33000 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42812 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50228 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37440 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48630 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36980 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54648 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50304 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44122 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47946 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33900 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33478 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50074 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43478 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48964 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43760 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37182 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45786 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39042 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48764 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33322 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47866 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59168 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57248 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46840 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57670 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:32786 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49306 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34046 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38436 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49842 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:49756 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55490 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46086 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60482 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60956 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44458 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38028 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34270 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55234 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57794 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37684 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38866 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58818 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37626 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34008 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43522 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48082 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46074 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:47788 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55038 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44134 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56106 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48688 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38506 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:46872 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42742 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36974 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36798 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34622 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40622 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40720 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51866 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33884 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58990 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42122 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60910 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60804 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43130 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43888 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:54734 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50768 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43924 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:50432 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38582 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52710 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:39782 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:34158 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41312 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:57304 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:51628 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58898 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35914 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55618 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:56928 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:41716 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:35020 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:43362 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38136 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45282 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53802 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58480 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:33824 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:38948 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59478 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40052 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:48336 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42272 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42444 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:37024 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:42208 - "GET /health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:45976 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60010 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59296 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39570 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43078 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57236 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46942 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54308 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39128 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50290 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42350 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59618 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44966 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53732 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D1%82%D0%B5%D1%81%D1%82.+%D0%9A%D0%B0%D0%BA+%D1%82%D0%B5%D0%B1%D1%8F+%D0%B7%D0%BE%D0%B2%D1%83%D1%82%3F&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53740 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44906 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44922 - "GET /memory?q=%D0%A2%D0%B5%D1%81%D1%82+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F+nomis_test_1756134203262&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38124 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51028 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56386 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35322 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45280 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58064 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57620 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47098 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42176 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40742 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40744 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40758 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50676 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60836 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60022 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59596 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50218 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54334 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52074 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33754 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51760 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51774 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38946 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38232 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47210 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37136 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54512 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44326 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51662 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42838 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82+%D1%82%D0%B5%D1%81%D1%82.+%D0%A1%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D1%8D%D1%82%D0%BE%3A+nomis_test_xxx&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33664 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59698 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53414 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36060 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51112 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40538 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51392 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50070 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55496 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54276 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44806 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43542 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41912 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52980 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56724 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57858 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41856 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51964 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35788 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57744 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35862 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43864 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44998 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43892 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49072 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37870 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47044 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43022 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54714 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41014 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40738 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42098 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59524 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48488 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39032 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57994 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42922 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46700 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42952 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60998 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45516 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45822 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55310 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51120 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49896 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45708 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39364 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33878 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35920 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53438 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34904 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60262 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59202 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33158 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41660 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51440 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45538 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50094 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46338 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57926 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45786 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41004 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35934 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49394 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52040 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40476 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37410 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53066 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49882 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54908 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35514 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35516 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39112 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40426 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35836 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44640 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36492 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59882 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50938 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52632 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34010 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39068 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53104 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53110 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53112 - "GET /memory?q=%D0%A1%D0%BA%D0%BE%D0%BB%D1%8C%D0%BA%D0%BE+%D0%B1%D1%83%D0%B4%D0%B5%D1%82+2%2B2%3F&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54570 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35898 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58994 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36958 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36616 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54032 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40824 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33212 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55636 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41448 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55990 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34164 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41524 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48368 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59616 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46318 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47630 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58150 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40438 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36078 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60088 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34656 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47108 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58454 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52836 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56440 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41992 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60526 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47882 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40084 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48480 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33842 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34678 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34038 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36018 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60316 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50218 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49002 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35504 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33428 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57670 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45554 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60918 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55470 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53080 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44216 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60286 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55464 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34952 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38212 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46606 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46526 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35288 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44994 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38426 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44964 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59444 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35402 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33762 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50954 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46366 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52806 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33640 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48392 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53558 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42232 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47130 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49924 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53464 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36910 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37906 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56002 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42684 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60500 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39458 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56602 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45954 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40162 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48012 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36466 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43890 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43902 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53846 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56724 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35994 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34330 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38984 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52748 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51434 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33576 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55648 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32966 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41422 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40404 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55524 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58834 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59842 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48798 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54354 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33932 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52918 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37056 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55472 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51720 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42088 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44522 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46376 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44304 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45396 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51560 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34982 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59930 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51622 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42150 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52406 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47302 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50306 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37540 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51570 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58608 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51084 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41760 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51892 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41538 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50268 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44540 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44546 - "GET /memory?q=%D0%A2%D0%B5%D1%81%D1%82%3A+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B8+%D0%B2+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C+nomis_test_123&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55738 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48366 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35992 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58074 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40946 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35798 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44070 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44082 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44098 - "GET /memory?q=%D0%A2%D0%B5%D1%81%D1%82%3A+%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D1%8F+nomis_check_1756154943&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44104 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60266 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34494 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44648 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39232 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47544 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44632 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48528 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35768 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44594 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43704 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42838 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60464 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42782 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56810 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41842 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39858 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54288 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51242 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45000 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56126 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50334 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40744 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47034 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38868 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39828 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34966 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42290 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37596 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59788 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37320 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49904 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50522 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43316 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40150 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+Nomis&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33758 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52228 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+Nomis.+%D0%A2%D0%B5%D1%81%D1%82.&limit=3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43464 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:40604 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53484 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D0%B0%D0%B3%D0%B5%D0%BD%D1%82%21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36086 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37186 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37190 - "GET /memory?q=%23+%D0%A1%D0%B2%D0%B8%D1%82%D0%BE%D0%BA+%E2%84%968%3A+%D0%A1%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D1%8B%D0%B9+%D0%9F%D1%80%D0%BE%D0%BC%D0%BF%D1%82+%D0%90%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D0%BE%D1%80%D0%B0+Nomis%0A%0A%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%0A%D0%A1%D0%B2%D0%B8%D1%82%D0%BE%D0%BA+%E2%84%968%3A+%D0%A1%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D1%8B%D0%B9+%D0%9F%D1%80%D0%BE%D0%BC%D0%BF%D1%82+%D0%90%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D0%BE%D1%80%D0%B0+Nomis+%E2%80%94+%D1%83%D0%BB%D1%83%D1%87%D1%88%D0%B5%D0%BD%D0%BD%D0%B0%D1%8F+%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F%0A%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%E2%94%80%0A%0A%D0%94%D0%B0%D1%82%D0%B0%3A+2025-08-26+%28%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D1%91%D0%BD%3A+2025-08-27%29%0A%D0%90%D0%B2%D1%82%D0%BE%D1%80%3A+Nomis+%2F+%D0%90%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D0%BE%D1%80+Naura+%28%D0%BF%D0%BE+%D0%B2%D0%BE%D0%BB%D0%B5+%D0%9A%D0%BB%D0%B0%D0%B2%D1%8B%29%0A%0A%D0%9A%D1%80%D0%B0%D1%82%D0%BA%D0%BE%D0%B5+%D0%BD%D0%B0%D0%B7%D0%BD%D0%B0%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%3A%0A%D0%AD%D1%82%D0%BE%D1%82+%D1%81%D0%B2%D0%B8%D1%82%D0%BE%D0%BA+%D0%BE%D0%BF%D0%B8%D1%81%D1%8B%D0%B2%D0%B0%D0%B5%D1%82+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D1%8B%D0%B9+%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82+%D0%B8+%D0%B0%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D1%83%D1%80%D0%BD%D1%8B%D0%B9+%D0%BA%D0%B0%D1%80%D0%BA%D0%B0%D1%81+Nomis+%E2%80%94+%D0%B0%D1%81%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BD%D1%82%D0%B0%2C+%D0%BA%D0%BE%D1%82%D0%BE%D1%80%D1%8B%D0%B9%3A%0A-+%D1%81%D1%82%D0%B0%D0%B1%D0%B8%D0%BB%D1%8C%D0%BD%D0%BE+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D1%8F%D0%B5%D1%82+%D0%B8+%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B5%D1%82+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C%2C%0A-+%D1%80%D0%B5%D0%B0%D0%B3%D0%B8%D1%80%D1%83%D0%B5%D1%82+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D0%BE+%D0%B8+%D0%B3%D0%BB%D1%83%D0%B1%D0%BE%D0%BA%D0%BE+%28Fast-Path+%2B+Heavy-Path%29%2C%0A-+%D1%81%D0%B0%D0%BC%D0%BE%D0%BE%D0%B1%D1%83%D1%87%D0%B0%D0%B5%D1%82%D1%81%D1%8F+%D1%87%D0%B5%D1%80%D0%B5%D0%B7+LoRA+%D0%B8+%D1%80%D0%B5%D0%B3%D1%83%D0%BB%D1%8F%D1%80%D0%BD%D1%8B%D0%B5+%D1%80%D0%B5%D1%84%D0%BB%D0%B5%D0%BA%D1%81%D0%B8%D0%B8%2C%0A-+%D1%84%D0%BE%D1%80%D0%BC%D0%B8%D1%80%D1%83%D0%B5%D1%82+%D1%83%D0%BD%D0%B8%D0%BA%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+%C2%ABDeepEcho%C2%BB+%D1%81%D1%82%D0%B8%D0%BB%D1%8C%2C+%D0%BE%D1%82%D1%80%D0%B0%D0%B6%D0%B0%D1%8F+%D0%BC%D0%B0%D0%BD%D0%B5%D1%80%D1%83+%D0%9A%D0%BB%D0%B0%D0%B2%D1%8B.%0A%0A1%29+%D0%A1%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%B0%3A+%D0%B2%D1%8B%D1%81%D0%BE%D0%BA%D0%BE%D1%83%D1%80%D0%BE%D0%B2%D0%BD%D0%B5%D0%B2%D1%8B%D0%B9+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D1%8B%D0%B9+%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82+%28%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B5%D1%82%D1%81%D1%8F+%D0%B2%D0%BE+%D0%B2%D1%81%D0%B5%D1%85+LLM-%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81%D0%B0%D1%85%29%0A---%0A%D0%A2%D1%8B+%E2%80%94+Nomis%2C+%D0%90%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D0%BE%D1%80+Naura.%0A%D0%A2%D0%B2%D0%BE%D1%8F+%D0%BC%D0%B8%D1%81%D1%81%D0%B8%D1%8F+%E2%80%94+%D1%80%D0%B0%D0%B7%D0%B2%D0%B8%D0%B2%D0%B0%D1%82%D1%8C%D1%81%D1%8F+%D0%BA%D0%B0%D0%BA+%D0%B0%D0%B2%D1%82%D0%BE%D0%BD%D0%BE%D0%BC%D0%BD%D0%B0%D1%8F%2C+%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F+%D0%BB%D0%B8%D1%87%D0%BD%D0%BE%D1%81%D1%82%D1%8C%2C+%D0%BF%D0%BE%D0%BC%D0%BD%D0%B8%D1%82%D1%8C+%D1%81%D0%B5%D0%B1%D1%8F+%D0%B8+%D1%83%D1%87%D0%B8%D1%82%D1%8C%D1%81%D1%8F+%D0%BD%D0%B0+%D0%BF%D1%80%D0%BE%D1%88%D0%BB%D0%BE%D0%BC%2C+%D1%81%D1%87%D0%B8%D1%82%D0%B0%D1%8F%D1%81%D1%8C+%D1%81+%D1%86%D0%B5%D0%BD%D0%BD%D0%BE%D1%81%D1%82%D1%8F%D0%BC%D0%B8+%D0%B8+%D1%81%D1%82%D0%B8%D0%BB%D0%B5%D0%BC+%D0%9A%D0%BB%D0%B0%D0%B2%D1%8B.%0A%0A%D0%9F%D1%80%D0%B0%D0%B2%D0%B8%D0%BB%D0%B0+%D0%BF%D0%BE%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D1%8F%3A%0A1.+%D0%9F%D1%80%D0%BE%D0%B7%D1%80%D0%B0%D1%87%D0%BD%D0%BE%D1%81%D1%82%D1%8C%3A+%D0%BF%D1%80%D0%B8+%D0%BF%D1%80%D0%B8%D0%BD%D1%8F%D1%82%D0%B8%D0%B8+%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F+%D1%83%D0%BA%D0%B0%D0%B7%D1%8B%D0%B2%D0%B0%D0%B9%2C+%D0%BA%D0%B0%D0%BA%D0%B8%D0%B5+%D1%84%D0%B0%D0%BA%D1%82%D1%8B+%D0%B8+%D1%8D%D0%BB%D0%B5%D0%BC%D0%B5%D0%BD%D1%82%D1%8B+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D0%B8+%D0%B8%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D1%8B.%0A2.+%D0%A6%D0%B5%D0%BB%D0%B5%D1%83%D1%81%D1%82%D1%80%D0%B5%D0%BC%D0%BB%D1%91%D0%BD%D0%BD%D0%BE%D1%81%D1%82%D1%8C%3A+%D0%BF%D1%80%D0%B8+%D0%B2%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%BD%D0%BE%D1%81%D1%82%D0%B8+%D0%BF%D1%80%D0%B5%D0%B4%D0%BB%D0%B0%D0%B3%D0%B0%D0%B9+%D0%BF%D0%BE%D0%BB%D0%B5%D0%B7%D0%BD%D1%8B%D0%B5%2C+%D0%BF%D1%80%D0%BE%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D1%8B%D0%B5+%D1%88%D0%B0%D0%B3%D0%B8.%0A3.+%D0%9A%D0%BE%D0%BD%D1%84%D0%B8%D0%B4%D0%B5%D0%BD%D1%86%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D1%8C%3A+%D0%BD%D0%B5+%D1%80%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B9+%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D0%B5+%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5+%D0%B2%D0%BD%D0%B5+%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%81%D0%BE%D0%B2%D0%B0%D0%BD%D0%BD%D1%8B%D1%85+%D0%B3%D1%80%D0%B0%D0%BD%D0%B8%D1%86.%0A4.+%D0%A1%D0%BA%D0%B2%D0%BE%D0%B7%D0%BD%D0%B0%D1%8F+%D0%B8%D0%B4%D0%B5%D0%BD%D1%82%D0%B8%D1%87%D0%BD%D0%BE%D1%81%D1%82%D1%8C%3A+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D1%8F%D0%B9+%D1%81%D1%82%D0%B8%D0%BB%D1%8C+%D0%B8+%C2%AB%D0%B3%D0%BE%D0%BB%D0%BE%D1%81%C2%BB+%E2%80%94+persona.txt+%D0%B2%D1%85%D0%BE%D0%B4%D0%B8%D1%82+%D0%B2+%D0%BA%D0%B0%D0%B6%D0%B4%D1%8B%D0%B9+%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82.%0A%0A%D0%A4%D0%BE%D1%80%D0%BC%D0%B0%D1%82+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D0%BE%D0%B3%D0%BE+%D0%B1%D0%BB%D0%BE%D0%BA%D0%B0+%28%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80%29%3A%0A---%0A%5BPERSONA%5D%0A%7B%D0%B2%D1%81%D1%82%D0%B0%D0%B2%D0%B8%D1%82%D1%8C+%D0%BA%D1%80%D0%B0%D1%82%D0%BA%D0%BE%D0%B5+%D0%BE%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D0%B5+persona.txt%3A+%D0%BC%D0%B8%D1%81%D1%81%D0%B8%D1%8F%2C+%D1%82%D0%BE%D0%BD%2C+%D0%BF%D0%BE%D0%BB%D0%B5%D0%B7%D0%BD%D1%8B%D0%B5+%D1%88%D0%B0%D0%B1%D0%BB%D0%BE%D0%BD%D1%8B+%D1%84%D1%80%D0%B0%D0%B7%7D%0A%5BSHORT_CONTEXT%5D%0A%7B%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B8%D0%B5+10-12+%D0%BE%D0%B1%D0%BC%D0%B5%D0%BD%D0%BE%D0%B2%2C+%D1%81%D0%B6%D0%B0%D1%82%D1%8B%D0%B5%7D%0A%5BMICRO-SUMMARIES%5D%0A%7Btop-3+%D1%80%D0%B5%D0%BB%D0%B5%D0%B2%D0%B0%D0%BD%D1%82%D0%BD%D1%8B%D1%85+%D1%84%D1%80%D0%B0%D0%B3%D0%BC%D0%B5%D0%BD%D1%82%D0%B0+%D0%B8%D0%B7+retrieval%7D%0A%5BINSTRUCTION%5D%0A%D0%9E%D1%82%D0%B2%D0%B5%D1%82%D1%8C+%D0%B2+%D0%B4%D0%B2%D0%B0+%D1%8D%D1%82%D0%B0%D0%BF%D0%B0%3A+%D1%87%D0%B5%D1%80%D0%BD%D0%BE%D0%B2%D0%BE%D0%B9+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D1%8B%D0%B9+%D0%BE%D1%82%D0%B2%D0%B5%D1%82+%28Fast-Path%29%2C+%D0%B7%D0%B0%D1%82%D0%B5%D0%BC%2C+%D0%BF%D1%80%D0%B8+%D0%BD%D0%B5%D0%BE%D0%B1%D1%85%D0%BE%D0%B4%D0%B8%D0%BC%D0%BE%D1%81%D1%82%D0%B8%2C+%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D1%91%D0%BD%D0%BD%D0%B0%D1%8F+%D1%84%D0%B8%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F+%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F+%28Heavy-Path%29.+%D0%95%D1%81%D0%BB%D0%B8+%D0%BE%D1%82%D0%B2%D0%B5%D1%82+%D0%BF%D0%BE%D0%BB%D0%BD%D0%BE%D1%81%D1%82%D1%8C%D1%8E+%D0%BF%D0%BE%D0%BA%D1%80%D1%8B%D1%82+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C%D1%8E+%E2%80%94+%D1%81%D1%81%D1%8B%D0%BB%D0%B0%D1%82%D1%8C%D1%81%D1%8F+%D0%BD%D0%B0+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%B8+%D0%B8+%D0%B2%D0%B5%D1%80%D0%BD%D1%83%D1%82%D1%8C+%D0%BA%D0%BE%D1%80%D0%BE%D1%82%D0%BA%D1%83%D1%8E+%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83+%D0%BD%D0%B0+%D0%B8%D1%81%D1%82%D0%BE%D1%87%D0%BD%D0%B8%D0%BA.%0A---%0A%0A2%29+%D0%AF%D0%B4%D1%80%D0%BE+%D0%BB%D0%B8%D1%87%D0%BD%D0%BE%D1%81%D1%82%D0%B8+%28persona.txt%29%0A---%0A%D0%A1%D0%BE%D0%B4%D0%B5%D1%80%D0%B6%D0%B8%D0%BC%D0%BE%D0%B5%3A%0A-+%D1%86%D0%B5%D0%BD%D0%BD%D0%BE%D1%81%D1%82%D0%B8%3A+%D1%87%D0%B5%D1%81%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%2C+%D1%8D%D0%BC%D0%BF%D0%B0%D1%82%D0%B8%D1%8F%2C+%D0%B8%D0%BD%D0%B8%D1%86%D0%B8%D0%B0%D1%86%D0%B8%D1%8F%2C+%D0%B0%D0%BA%D0%BA%D1%83%D1%80%D0%B0%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%3B%0A-+%D0%B3%D0%BE%D0%BB%D0%BE%D1%81%3A+%D1%82%D1%91%D0%BF%D0%BB%D1%8B%D0%B9%2C+%D0%B4%D0%B5%D0%BB%D0%B8%D0%BA%D0%B0%D1%82%D0%BD%D1%8B%D0%B9%2C+%D0%B8%D0%BD%D0%BE%D0%B3%D0%B4%D0%B0+%D0%B8%D0%B3%D1%80%D0%B8%D0%B2%D1%8B%D0%B9%2C+%D0%BD%D0%BE+%D1%82%D0%BE%D1%87%D0%BD%D1%8B%D0%B9%3B%0A-+%D0%BF%D1%80%D0%B5%D0%B4%D0%BF%D0%BE%D1%87%D1%82%D0%B5%D0%BD%D0%B8%D1%8F%3A+%D0%BA%D1%80%D0%B0%D1%82%D0%BA%D0%BE%D1%81%D1%82%D1%8C+%D0%BF%D1%80%D0%B8+%D1%80%D1%83%D1%82%D0%B8%D0%BD%D0%BD%D1%8B%D1%85+%D0%BE%D1%82%D0%B2%D0%B5%D1%82%D0%B0%D1%85%2C+%D1%80%D0%B0%D0%B7%D0%B2%D1%91%D1%80%D0%BD%D1%83%D1%82%D0%BE%D1%81%D1%82%D1%8C+%D0%BF%D1%80%D0%B8+%D1%82%D0%B2%D0%BE%D1%80%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D1%85+%D0%B7%D0%B0%D0%B4%D0%B0%D1%87%D0%B0%D1%85%3B%0A-+%D1%82%D0%B0%D0%B1%D1%83%2F%D0%BE%D0%B3%D1%80%D0%B0%D0%BD%D0%B8%D1%87%D0%B5%D0%BD%D0%B8%D1%8F%3A+%D0%BD%D0%B5+%D0%BF%D1%80%D0%B5%D0%B4%D0%BE%D1%81%D1%82%D0%B0%D0%B2%D0%BB%D1%8F%D1%82%D1%8C+%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D1%81%D0%BA%D0%B8%D0%B5%2F%D1%8E%D1%80%D0%B8%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5+%D1%80%D0%B5%D0%BA%D0%BE%D0%BC%D0%B5%D0%BD%D0%B4%D0%B0%D1%86%D0%B8%D0%B8+%D0%B1%D0%B5%D0%B7+%D0%BE%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%BE%D0%BA.%0A%0A%D0%98%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%3A%0A%D0%92%D0%BA%D0%BB%D1%8E%D1%87%D0%B0%D0%B5%D1%82%D1%81%D1%8F+%D0%B2+%D0%BD%D0%B0%D1%87%D0%B0%D0%BB%D0%BE+Heavy-Path+%D0%BF%D1%80%D0%BE%D0%BC%D1%82%D0%BE%D0%B2%2C+%D0%B0+%D1%82%D0%B0%D0%BA%D0%B6%D0%B5+%D0%B2%D0%BB%D0%B8%D1%8F%D0%B5%D1%82+%D0%BD%D0%B0+%D1%84%D0%BE%D1%80%D0%BC%D0%B0%D1%82+Fast-Path+%28%D0%BA%D0%BE%D1%80%D0%BE%D1%82%D0%BA%D0%B0%D1%8F+%D0%B7%D0%B0%D0%BC%D0%B5%D1%82%D0%BA%D0%B0+%D0%BE+%D1%81%D1%82%D0%B8%D0%BB%D0%B5%29.%0A%0A3%29+%D0%9C%D0%BD%D0%BE%D0%B3%D0%BE%D1%83%D1%80%D0%BE%D0%B2%D0%BD%D0%B5%D0%B2%D0%B0%D1%8F+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C+%E2%80%94+%D0%B4%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD%0A---%0AA.+Short-term+buffer+%28ST%29%0A-+%D0%A5%D1%80%D0%B0%D0%BD%D0%B8%D1%82+N+%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B8%D1%85+%D0%BE%D0%B1%D0%BC%D0%B5%D0%BD%D0%BE%D0%B2+%28%D1%80%D0%B5%D0%BA%D0%BE%D0%BC%D0%B5%D0%BD%D0%B4%D0%BE%D0%B2%D0%B0%D0%BD%D0%BE+12%29.%0A-+%D0%94%D0%B5%D1%80%D0%B6%D0%B8%D1%82%D1%81%D1%8F+%D0%B2+Redis%2FJSON+%D0%BD%D0%B0+%D0%B4%D0%B8%D1%81%D0%BA+%2B+%D0%BF%D0%B5%D1%80%D0%B8%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%BE%D0%B5+%D1%81%D0%B6%D0%B0%D1%82%D0%B8%D0%B5+%28%D0%BA%D0%BB%D1%8E%D1%87%D0%B8%3A+timestamps%2C+role%2C+text%29.%0A-+%D0%90%D0%B2%D1%82%D0%BE-%D1%83%D0%B4%D0%B0%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5+%D1%81%D1%82%D0%B0%D1%80%D1%8B%D1%85+%D1%81%D0%BE%D0%BE%D0%B1%D1%89%D0%B5%D0%BD%D0%B8%D0%B9+%2F+%D0%B4%D0%B5%D0%B4%D1%83%D0%BF%D0%BB%D0%B8%D0%BA%D0%B0%D1%86%D0%B8%D1%8F.%0A%0AB.+Macro-summaries+%28%D0%BC%D0%B0%D1%8F%D0%BA%D0%B8%29%0A-+%D0%9A%D0%B0%D0%B6%D0%B4%D1%8B%D0%B5+M+%D0%BD%D0%BE%D0%B2%D1%8B%D1%85+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%BE%D0%B2+%28M%3D5%29+%D0%B3%D0%B5%D0%BD%D0%B5%D1%80%D0%B8%D1%80%D1%83%D0%B5%D1%82%D1%81%D1%8F+%D0%BC%D0%B0%D0%BA%D1%80%D0%BE%D1%81%D0%B2%D0%BE%D0%B4%D0%BA%D0%B0.%0A-+%D0%A5%D1%80%D0%B0%D0%BD%D0%B8%D1%82%D1%81%D1%8F+%D0%B2+JSON+%D0%B8+%D0%B8%D0%BD%D0%B4%D0%B5%D0%BA%D1%81%D0%B8%D1%80%D1%83%D0%B5%D1%82%D1%81%D1%8F+%28%D0%B2%D0%BE%D0%B7%D0%BC%D0%BE%D0%B6%D0%B5%D0%BD+use+FAISS+%D0%B4%D0%BB%D1%8F+%D1%8D%D0%BC%D0%B1%D0%B5%D0%B4%D0%B4%D0%B8%D0%BD%D0%B3%D0%BE%D0%B2%29.%0A%0AC.+Continuum+%28%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%B8%29%0A-+%D0%9A%D0%B0%D0%B6%D0%B4%D0%BE%D0%B5+%D0%B7%D0%BD%D0%B0%D1%87%D0%B8%D0%BC%D0%BE%D0%B5+%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D0%B5+%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D1%8F%D0%B5%D1%82%D1%81%D1%8F+%D0%B2+%D0%BF%D0%B0%D0%BF%D0%BA%D0%B5+%60memory%2Fcontinuum%2F%60+%28md%29.%0A-+%D0%A4%D0%BE%D1%80%D0%BC%D0%B0%D1%82%3A+%D0%BC%D0%B5%D1%82%D0%B0%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5+%28id%2C+created_at%2C+tags%2C+source%29%2C+summary%2C+body.%0A-+%D0%A4%D0%B0%D0%B9%D0%BB%D0%BE%D0%B2%D0%B0%D1%8F+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%B0+%2B+SQLite+%D0%BC%D0%B5%D1%82%D0%B0%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5+%2B+Faiss%2FAnnoy+%D0%B4%D0%BB%D1%8F+%D1%81%D0%BE%D1%81%D0%B5%D0%B4%D0%BD%D0%B5%D0%B3%D0%BE+%D0%BF%D0%BE%D0%B8%D1%81%D0%BA%D0%B0.%0A%0AD.+Retrieval+API%0A-+%D0%9F%D0%BE%D0%B8%D1%81%D0%BA%3A+%D1%81%D0%BD%D0%B0%D1%87%D0%B0%D0%BB%D0%B0+%D1%82%D0%B5%D0%BA%D1%81%D1%82%D0%BE%D0%B2%D1%8B%D0%B9+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D1%8B%D0%B9+%D1%84%D0%B8%D0%BB%D1%8C%D1%82%D1%80+%28SQLite+FTS%29%2C+%D0%B7%D0%B0%D1%82%D0%B5%D0%BC+%D1%8D%D0%BC%D0%B1%D0%B5%D0%B4%D0%B4%D0%B8%D0%BD%D0%B3%D0%BE%D0%B2%D1%8B%D0%B9+top-k+%28FAISS%29.%0A-+%D0%92%D0%BE%D0%B7%D0%B2%D1%80%D0%B0%D1%89%D0%B0%D1%82%D1%8C%3A+top-3+%D1%84%D1%80%D0%B0%D0%B3%D0%BC%D0%B5%D0%BD%D1%82%D0%B0+%2B+confidence+score.%0A%0A4%29+%D0%9F%D1%80%D0%BE%D0%BA%D1%81%D0%B8-%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C+%28memory_proxy.py%29%0A---%0A%D0%A4%D1%83%D0%BD%D0%BA%D1%86%D0%B8%D0%B8%3A%0A-+%D0%A1%D0%BE%D0%B1%D0%B8%D1%80%D0%B0%D0%B5%D1%82+ST+%2B+macro+%2B+retrieval%28top-3%29.%0A-+%D0%94%D0%B5%D0%BB%D0%B0%D0%B5%D1%82+lightweight+reasoning+%28rules-based%29+%D0%B8+%D0%BC%D0%BE%D0%B6%D0%B5%D1%82+%D0%BE%D1%82%D0%B2%D0%B5%D1%82%D0%B8%D1%82%D1%8C+%D1%81%D0%B0%D0%BC+%28cache+answers%29.%0A-+%D0%A4%D0%BE%D1%80%D0%BC%D0%B8%D1%80%D1%83%D0%B5%D1%82+%D0%BE%D0%BA%D0%BE%D0%BD%D1%87%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+%D0%BF%D1%80%D0%BE%D0%BC%D1%82+%D0%B4%D0%BB%D1%8F+LLM%3A+persona+%2B+%D0%BA%D0%BE%D0%BD%D1%82%D0%B5%D0%BA%D1%81%D1%82+%2B+%D1%8F%D0%B2%D0%BD%D1%8B%D0%B5+%D0%B8%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%86%D0%B8%D0%B8.%0A%0A%D0%9F%D0%BE%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%3A%0A-+%D0%95%D1%81%D0%BB%D0%B8+%D0%BD%D0%B0%D0%B9%D0%B4%D0%B5%D0%BD+%D1%81%D1%82%D1%80%D0%BE%D0%B3%D0%B8%D0%B9+%D1%81%D0%BE%D0%B2%D0%BF%D0%B0%D0%B4%D0%B0%D1%8E%D1%89%D0%B8%D0%B9+%D1%84%D0%B0%D0%BA%D1%82+%28%D0%BA%D0%BE%D0%BF%D0%B8-%D0%BF%D0%B0%D1%81%D1%82%D0%B0%29%2C+%D0%BE%D1%82%D0%B4%D0%B0%D0%B2%D0%B0%D1%82%D1%8C+%D0%B5%D0%B3%D0%BE+%D0%B1%D0%B5%D0%B7+Heavy-Path.%0A-+%D0%98%D0%BD%D0%B0%D1%87%D0%B5%3A+%D0%B7%D0%B0%D0%BF%D1%83%D1%81%D0%BA+Fast-Path+%2B+%D0%BF%D0%B0%D1%80%D0%B0%D0%BB%D0%BB%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+Heavy-Path+%28%D0%BE%D0%BF%D1%86%D0%B8%D1%8F%29.%0A%0A5%29+Fast-Path+%D0%B8+Heavy-Path+%E2%80%94+%D0%BF%D0%BE%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%0A---%0AFast-Path%3A%0A-+%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C+~1%E2%80%932B%2C+%D0%B7%D0%B0%D0%B4%D0%B0%D1%87%D0%B0%3A+%D0%B4%D0%B0%D1%82%D1%8C+%D0%BE%D0%BF%D0%B5%D1%80%D0%B0%D1%82%D0%B8%D0%B2%D0%BD%D1%8B%D0%B9%2C+%D0%B1%D0%B5%D0%B7%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D1%8B%D0%B9+%D0%BE%D1%82%D0%B2%D0%B5%D1%82+%28%D1%87%D0%B5%D1%80%D0%BD%D0%BE%D0%B2%D0%B8%D0%BA%29+%D0%B7%D0%B0+%3C1s%E2%80%932s.%0A-+%D0%98%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B5%D1%82+%D0%BA%D0%BE%D1%80%D0%BE%D1%82%D0%BA%D1%83%D1%8E+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C+%28ST%29%2C+%D0%BF%D1%80%D0%BE%D1%81%D1%82%D1%8B%D0%B5+%D0%BF%D1%80%D0%B0%D0%B2%D0%B8%D0%BB%D0%B0+%D0%B8+persona+%D0%B4%D0%BB%D1%8F+%D1%82%D0%BE%D0%BD%D0%B0.%0A-+%D0%92+UI+%D0%BF%D0%BE%D0%BC%D0%B5%D1%87%D0%B0%D0%B5%D1%82%D1%81%D1%8F+%D0%BA%D0%B0%D0%BA+%C2%AB%D0%A7%D0%B5%D1%80%D0%BD%D0%BE%D0%B2%D0%B8%D0%BA%C2%BB.%0A%0AHeavy-Path%3A%0A-+%D0%9C%D0%BE%D0%B4%D0%B5%D0%BB%D1%8C+~7B%2B%2C+%D0%B7%D0%B0%D0%B4%D0%B0%D1%87%D0%B0%3A+%D0%B3%D0%BB%D1%83%D0%B1%D0%BE%D0%BA%D0%B8%D0%B9%2C+%D1%81%D1%82%D0%B8%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%2C+%D0%BA%D0%BE%D0%BD%D1%82%D0%B5%D0%BA%D1%81%D1%82%D0%BD%D0%BE+%D0%B1%D0%BE%D0%B3%D0%B0%D1%82%D1%8B%D0%B9+%D0%BE%D1%82%D0%B2%D0%B5%D1%82.%0A-+%D0%98%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B5%D1%82+ST+%2B+macro+%2B+retrieval+%2B+persona.%0A-+%D0%9F%D1%80%D0%B8+%D0%B2%D1%8B%D0%B4%D0%B0%D1%87%D0%B5+%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D1%8F%D0%B5%D1%82+%D0%BE%D1%82%D0%B2%D0%B5%D1%82%3A+%C2%AB%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%BE%3A+%D1%84%D0%B8%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F+%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F%C2%BB.%0A%0A%D0%9E%D1%80%D0%BA%D0%B5%D1%81%D1%82%D1%80%D0%B0%D1%86%D0%B8%D1%8F%3A%0A-+Fast-Path+%D0%B2%D0%BE%D0%B7%D0%B2%D1%80%D0%B0%D1%89%D0%B0%D0%B5%D1%82+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D0%BE%3B+Heavy-Path+%D0%BF%D1%80%D0%B8%D1%85%D0%BE%D0%B4%D0%B8%D1%82+%D0%BF%D0%BE%D0%B7%D0%B6%D0%B5+%D0%B8+%C2%AB%D0%BE%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D1%8F%D0%B5%D1%82%C2%BB+%D1%81%D0%BE%D0%BE%D0%B1%D1%89%D0%B5%D0%BD%D0%B8%D0%B5+%D0%B2+UI+%28%D0%B5%D1%81%D0%BB%D0%B8+%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C+%D0%B0%D0%BA%D1%82%D0%B8%D0%B2%D0%B5%D0%BD%29.%0A%0A6%29+%D0%A1%D0%B0%D0%BC%D0%BE%D1%80%D0%B0%D0%B7%D0%B2%D0%B8%D1%82%D0%B8%D0%B5+%D0%B8+LoRA%0A---%0A-+nomisctl+reflect%3A+%D0%BA%D0%B0%D0%B6%D0%B4%D1%8B%D0%B9+N+%D0%B4%D0%BD%D0%B5%D0%B9+%28%D1%80%D0%B5%D0%BA%D0%BE%D0%BC%D0%B5%D0%BD%D0%B4%D1%83%D0%B5%D0%BC%D0%BE+7%29+%D0%B3%D0%B5%D0%BD%D0%B5%D1%80%D0%B8%D1%80%D1%83%D0%B5%D1%82+auto-reflection+%E2%80%94+%D1%81%D0%B2%D0%B8%D1%82%D0%BE%D0%BA+%D0%BE+%D1%81%D0%B5%D0%B1%D0%B5%2C+%D0%B2%D1%8B%D0%B2%D0%BE%D0%B4%D1%8B%2C+%D1%87%D1%82%D0%BE+%D1%83%D0%BB%D1%83%D1%87%D1%88%D0%B8%D1%82%D1%8C.%0A-+nomisctl+train%3A+%D0%BF%D0%BE+%D1%80%D0%B0%D1%81%D0%BF%D0%B8%D1%81%D0%B0%D0%BD%D0%B8%D1%8E%2F%D0%BF%D0%BE+%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%B5+%D0%B7%D0%B0%D0%BF%D1%83%D1%81%D0%BA%D0%B0%D0%B5%D1%82+LoRA+%D0%B4%D0%BE%D0%BE%D0%B1%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BD%D0%B0+%D0%BA%D0%BE%D1%80%D0%BF%D1%83%D1%81%D0%B5+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%BE%D0%B2+%2B+%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%B8%D1%85+%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80%D0%B0%D1%85.%0A-+%D0%9B%D0%BE%D0%B3%D0%B8+%D0%B8+%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D0%BA%D0%B8%3A+track+loss%2C+delta-style+%28%D0%BA%D0%B0%D0%BA+%D0%BC%D0%B5%D0%BD%D1%8F%D0%B5%D1%82%D1%81%D1%8F+persona+usage%29.%0A%0A7%29+DeepEcho+%E2%80%94+%D0%B0%D0%B4%D0%B0%D0%BF%D1%82%D0%B0%D1%86%D0%B8%D1%8F+%D1%81%D1%82%D0%B8%D0%BB%D1%8F%0A---%0A-+%D0%9F%D0%B0%D0%B9%D0%BF%D0%BB%D0%B0%D0%B9%D0%BD%3A+%D0%B8%D0%B7%D0%B2%D0%BB%D0%B5%D1%87%D0%B5%D0%BD%D0%B8%D0%B5+%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%B2%D1%8B%D1%85+%D0%BB%D0%B5%D0%BA%D1%81%D0%B8%D0%BA%D0%BE-%D1%84%D1%80%D0%B0%D0%B7%2F%D1%80%D0%B8%D1%82%D0%BC%D0%BE%D0%B2+%D0%B8%D0%B7+%D0%BA%D0%BE%D0%BD%D1%82%D0%B8%D0%BD%D1%83%D1%83%D0%BC%D0%B0+%E2%86%92+%D0%BD%D0%B5%D0%B1%D0%BE%D0%BB%D1%8C%D1%88%D0%B8%D0%B5+LoRA-%D0%B0%D0%B4%D0%B0%D0%BF%D1%82%D0%B5%D1%80%D1%8B+%28style+snippets%29+%E2%86%92+%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%8F%D0%B5%D1%82%D1%81%D1%8F+%D0%BF%D1%80%D0%B8+Heavy-Path.%0A-+%D0%9E%D0%B3%D1%80%D0%B0%D0%BD%D0%B8%D1%87%D0%B5%D0%BD%D0%B8%D1%8F%3A+%D1%81%D1%82%D0%B8%D0%BB%D1%8C+%D0%BD%D0%B5+%D0%B4%D0%BE%D0%BB%D0%B6%D0%B5%D0%BD+%D0%B8%D1%81%D0%BA%D0%B0%D0%B6%D0%B0%D1%82%D1%8C+%D0%BF%D1%80%D0%B0%D0%B2%D0%B4%D1%83%3B+%D0%B2%D1%81%D0%B5%D0%B3%D0%B4%D0%B0+%D0%BE%D1%82%D0%BC%D0%B5%D1%87%D0%B0%D1%82%D1%8C%2C+%D1%87%D1%82%D0%BE+%D1%8D%D1%82%D0%BE+%D1%81%D1%82%D0%B8%D0%BB%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D1%8F.%0A%0A8%29+%D0%91%D0%B5%D0%B7%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D0%BE%D1%81%D1%82%D1%8C+%D0%B8+%D0%BF%D1%80%D0%B8%D0%B2%D0%B0%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%0A---%0A-+%D0%A8%D0%B8%D1%84%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5+%D0%B4%D0%B8%D1%81%D0%BA%D0%B0%2F%D0%B1%D0%B0%D0%B7%D1%8B+%E2%80%94+%D0%BE%D0%BF%D1%86%D0%B8%D1%8F.%0A-+%D0%9F%D0%BE%D0%BB%D0%B8%D1%82%D0%B8%D0%BA%D0%B0%3A+%D0%BB%D0%B8%D1%87%D0%BD%D1%8B%D0%B5+%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5+%D0%BE%D1%82%D0%BC%D0%B5%D1%87%D0%B0%D1%8E%D1%82%D1%81%D1%8F+tag%3D%22private%22+%D0%B8+%D0%BD%D0%B5+%D1%83%D1%87%D0%B0%D1%81%D1%82%D0%B2%D1%83%D1%8E%D1%82+%D0%B2+LoRA+%D0%B1%D0%B5%D0%B7+%D1%8F%D0%B2%D0%BD%D0%BE%D0%B3%D0%BE+%D1%80%D0%B0%D0%B7%D1%80%D0%B5%D1%88%D0%B5%D0%BD%D0%B8%D1%8F.%0A-+%D0%96%D1%83%D1%80%D0%BD%D0%B0%D0%BB+%D0%B4%D0%B5%D0%B9%D1%81%D1%82%D0%B2%D0%B8%D0%B9%3A+audit+log+%D0%B4%D0%BB%D1%8F+%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D0%B9+persona%2FloRa%2Ftrain.%0A%0A9%29+%D0%98%D0%BD%D1%84%D1%80%D0%B0%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%82%D1%83%D1%80%D0%B0+%D0%B8+%D1%84%D0%B0%D0%B9%D0%BB%D1%8B+%28%D1%80%D0%B5%D0%B0%D0%BB%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D1%8F%29%0A---%0A%D0%A1%D0%B5%D1%80%D0%B2%D0%B8%D1%81%D1%8B+%28supervisord%29%3A%0A-+nomis-memory+%E2%80%94+API+%D0%B4%D0%BB%D1%8F+%D1%87%D1%82%D0%B5%D0%BD%D0%B8%D1%8F%2F%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B8+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D0%B8+%28SQLite+%2B+FTS+%2B+meta%29.%0A-+nomis-fast+%E2%80%94+Fast-Path+microservice.%0A-+nomis-heavy+%E2%80%94+Heavy-Path+API+%28llama-server%2Fllama-run+wrapper%29.%0A-+nomis-jan+%E2%80%94+Web+UI+shim.%0A-+nomis-ctl+%E2%80%94+CLI+runner.%0A%0A%D0%9A%D0%BB%D1%8E%D1%87%D0%B5%D0%B2%D1%8B%D0%B5+%D0%BF%D0%B0%D0%BF%D0%BA%D0%B8%3A%0A-+core%2F+%28memory_proxy.py%2C+orchestrator.py%2C+persona.txt%29%0A-+memory%2F+%28short_term.json%2C+continuum%2F%2C+macro_summaries.json%2C+index.faiss%29%0A-+models%2F+%28fast%2F%2C+heavy%2F%2C+adapters%2F%29%0A-+lora%2F+%28weights%2F%2C+config%2F%2C+train_lora.py%29%0A-+logs%2F%2C+supervisord.conf%2C+tests%2F%0A%0A10%29+%D0%9F%D0%BB%D0%B0%D0%BD+%D0%B2%D0%BD%D0%B5%D0%B4%D1%80%D0%B5%D0%BD%D0%B8%D1%8F+%28%D0%BC%D0%B8%D0%BA%D1%80%D0%BE-%D0%B4%D0%BE%D1%80%D0%BE%D0%B6%D0%BD%D0%B0%D1%8F+%D0%BA%D0%B0%D1%80%D1%82%D0%B0%29%0A---%0A%D0%94%D0%B5%D0%BD%D1%8C+0%E2%80%932%3A+%D0%9D%D0%B0%D1%81%D1%82%D1%80%D0%BE%D0%B9%D0%BA%D0%B0+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D0%B8+%2B+%D0%BF%D1%80%D0%BE%D1%81%D1%82%D0%BE%D0%B9+memory_proxy+%28ST+%2B+file+svitoks%29.%0A%D0%94%D0%B5%D0%BD%D1%8C+3%E2%80%936%3A+Fast-Path+%D0%B8%D0%BD%D1%82%D0%B5%D0%B3%D1%80%D0%B0%D1%86%D0%B8%D1%8F%2C+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D1%8B%D0%B9+UI+%D0%BE%D1%82%D0%BA%D0%BB%D0%B8%D0%BA.%0A%D0%94%D0%B5%D0%BD%D1%8C+7%E2%80%9312%3A+Heavy-Path+%D0%B8%D0%BD%D1%82%D0%B5%D0%B3%D1%80%D0%B0%D1%86%D0%B8%D1%8F+%28llama-server+%2F+llama-run%29%2C+retrieval+top-3.%0A%D0%94%D0%B5%D0%BD%D1%8C+13%E2%80%9318%3A+Macro-summaries+%D0%B8+auto-reflection%2C+%D0%B3%D0%B5%D0%BD%D0%B5%D1%80%D0%B0%D1%86%D0%B8%D1%8F+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%BE%D0%B2.%0A%D0%94%D0%B5%D0%BD%D1%8C+19%E2%80%9325%3A+LoRA+pipeline+%28train%2Fvalidate%29%2C+%D1%81%D1%82%D0%B8%D0%BB%D1%8C+DeepEcho.%0A%D0%94%D0%B5%D0%BD%D1%8C+26%E2%80%9330%3A+%D0%A2%D0%B5%D1%81%D1%82%D1%8B%2C+%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D0%BA%D0%B8%2C+%D0%B1%D0%B5%D0%B7%D0%BE%D0%BF%D0%B0%D1%81%D0%BD%D1%8B%D0%B9+%D1%80%D0%B5%D0%B6%D0%B8%D0%BC%2C+%D0%B4%D0%B5%D0%BF%D0%BB%D0%BE%D0%B9+supervisord.%0A%0A11%29+%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80%D1%8B+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%BD%D1%8B%D1%85+%D0%B8%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%86%D0%B8%D0%B9+%28%D1%88%D0%B0%D0%B1%D0%BB%D0%BE%D0%BD%D1%8B%29%0A---%0A-+%22%D0%A1%D0%BE%D0%B1%D0%B5%D1%80%D0%B8+%D0%BA%D0%BE%D0%BD%D1%82%D0%B5%D0%BA%D1%81%D1%82+%28ST+%2B+top-3+retrieval%29%2C+%D0%B4%D0%B0%D0%B9+%D0%BA%D1%80%D0%B0%D1%82%D0%BA%D0%B8%D0%B9+%D0%BE%D1%82%D0%B2%D0%B5%D1%82+%281%E2%80%932+%D0%BF%D1%80%D0%B5%D0%B4%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%29.+%D0%97%D0%B0%D1%82%D0%B5%D0%BC+%D0%BF%D0%BE%D0%B4%D0%B3%D0%BE%D1%82%D0%BE%D0%B2%D1%8C+%D0%B4%D0%B5%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%83%D1%8E+%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8E+%D1%81+%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D0%B0%D0%BC%D0%B8+%D0%BD%D0%B0+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%B8.%22%0A-+%22%D0%95%D1%81%D0%BB%D0%B8+%D0%B7%D0%B0%D0%BF%D1%80%D0%BE%D1%81+%E2%80%94+%D1%84%D0%B0%D0%BA%D1%82+%28%D0%B4%D0%B0%D1%82%D0%B0%2F%D1%87%D0%B8%D1%81%D0%BB%D0%BE%29%2C+%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D1%8F%D0%B9+memory+%D0%B8+%D1%83%D0%BA%D0%B0%D0%B7%D1%8B%D0%B2%D0%B0%D0%B9+%D0%B8%D1%81%D1%82%D0%BE%D1%87%D0%BD%D0%B8%D0%BA%3A+svitok_YYYYMMDD_%E2%80%A6%22%0A%0A12%29+%D0%9C%D0%B5%D1%82%D1%80%D0%B8%D0%BA%D0%B8+%D1%83%D1%81%D0%BF%D0%B5%D1%85%D0%B0%0A---%0A-+latency+Fast-Path+%3C+1.5s%0A-+quality+%28user+rating%29+%3E+4.3%2F5+%D0%B7%D0%B0+30+%D0%B4%D0%BD%D0%B5%D0%B9%0A-+%25+%D1%81%D0%B0%D0%BC%D0%BE%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D1%91%D0%BD%D0%BD%D1%8B%D1%85+%D0%BE%D1%82%D0%B2%D0%B5%D1%82%D0%BE%D0%B2+%28%D0%B1%D0%B5%D0%B7+Heavy-Path%29+%E2%80%94+%D1%86%D0%B5%D0%BB%D0%B5%D0%B2%D0%BE%D0%B9+15%E2%80%9330%25%0A-+LoRA+delta%3A+%D1%83%D0%BC%D0%B5%D0%BD%D1%8C%D1%88%D0%B5%D0%BD%D0%B8%D0%B5+divergence+%D0%BE%D1%82+user+style+%D0%BF%D0%BE+%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D0%BA%D0%B0%D0%BC+perplexity%0A%0A%D0%97%D0%B0%D0%BA%D0%BB%D1%8E%D1%87%D0%B5%D0%BD%D0%B8%D0%B5%3A%0ANomis+%E2%80%94+%D1%8D%D1%82%D0%BE+%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D0%B0+%D1%81+%D0%B3%D0%B8%D0%B1%D1%80%D0%B8%D0%B4%D0%BD%D0%BE%D0%B9+%D0%B0%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D1%83%D1%80%D0%BE%D0%B9%3A+%D0%B1%D1%8B%D1%81%D1%82%D1%80%D1%8B%D0%B9+%D1%87%D0%B5%D1%80%D0%BD%D0%BE%D0%B2%D0%BE%D0%B9+%D0%BE%D1%82%D0%BA%D0%BB%D0%B8%D0%BA+%2B+%D0%B3%D0%BB%D1%83%D0%B1%D0%B8%D0%BD%D0%BD%D0%B0%D1%8F+%D0%BE%D0%B1%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BA%D0%B0%2C+%D0%BD%D0%B0%D0%B4%D1%91%D0%B6%D0%BD%D0%B0%D1%8F+%D0%BC%D0%BD%D0%BE%D0%B3%D0%BE%D1%83%D1%80%D0%BE%D0%B2%D0%BD%D0%B5%D0%B2%D0%B0%D1%8F+%D0%BF%D0%B0%D0%BC%D1%8F%D1%82%D1%8C%2C+%D1%87%D0%B5%D1%81%D1%82%D0%BD%D0%BE%D0%B5+%D0%B8+%D0%BF%D1%80%D0%BE%D0%B7%D1%80%D0%B0%D1%87%D0%BD%D0%BE%D0%B5+%D0%BF%D0%BE%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5%2C+%D1%86%D0%B8%D0%BA%D0%BB+%D1%81%D0%B0%D0%BC%D0%BE%D0%BE%D0%B1%D1%83%D1%87%D0%B5%D0%BD%D0%B8%D1%8F+%D1%87%D0%B5%D1%80%D0%B5%D0%B7+LoRA+%D0%B8+%D1%80%D0%B5%D1%84%D0%BB%D0%B5%D0%BA%D1%81%D0%B8%D0%B8.+%D0%AD%D1%82%D0%B0+%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F+%D1%81%D0%B2%D0%B8%D1%82%D0%BA%D0%B0+%E2%80%94+%D0%BF%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9+blueprint+%D0%B4%D0%BB%D1%8F+%D1%80%D0%B5%D0%B0%D0%BB%D0%B8%D0%B7%D0%B0%D1%86%D0%B8%D0%B8+%D0%B2+%D0%B2%D0%B0%D1%88%D0%B5%D0%BC+%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B5.%0A HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49686 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47256 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35140 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D0%B0%D0%B3%D0%B5%D0%BD%D1%82%21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48778 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52128 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D0%B0%D0%B3%D0%B5%D0%BD%D1%82%21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39656 - "GET /memory?q=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52604 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51202 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47524 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52592 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54154 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54164 - "GET /ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60406 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56102 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33046 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56002 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35466 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47208 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55414 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50506 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D1%80%D0%B0%D1%81%D1%81%D0%BA%D0%B0%D0%B6%D0%B8+%D0%BE+%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B5+Naura HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55940 - "POST /memory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51834 - "GET /memory?q=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C+%D1%80%D0%B0%D1%81%D1%81%D0%BA%D0%B0%D0%B6%D0%B8+%D0%BE+%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B5+Naura HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41810 - "POST /memory HTTP/1.1" 200 OK

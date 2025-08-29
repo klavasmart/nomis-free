@@ -1,0 +1,9 @@
+-r requirements-mvp.txt
+lightgbm
+pycaret
+stable-baselines3
+redis
+psycopg2-binary
+websockets
+ray
+tensorboard

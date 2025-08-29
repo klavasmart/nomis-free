@@ -1,0 +1,9 @@
+name: Ark
+description: |
+  Архитектор внутри Nomis — генерирует код, архитектурные схемы и планы.
+model_path: /models/deepseek-coder.gguf
+memory_dir: ./memory/architect
+version: 0.1
+preferences:
+  max_context_chars: 2000
+  save_history: true

@@ -1,0 +1,407 @@
+{
+    "ROOT": [
+        {
+            "path": "/root/nomis_project/Makefile",
+            "comment": "Makefile - root build tasks",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/README.md",
+            "comment": "Project readme - root description",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/bootstrap.sh",
+            "comment": "Bootstrap script",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/env-check.sh",
+            "comment": "Environment check script",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/post_install.sh",
+            "comment": "Post-install script",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/prepare_models.sh",
+            "comment": "Prepare models script",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/setup.sh",
+            "comment": "Setup script - root installation",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        }
+    ],
+    "CONFIGURATION": [
+        {
+            "path": "/root/nomis_project/config/bootstrap.yaml",
+            "comment": "Configuration bootstrap",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/config/service_config.yaml",
+            "comment": "Service configuration",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/config/thresholds.yaml",
+            "comment": "Thresholds configuration",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/persona.schema.json",
+            "comment": "Core persona schema",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/persona.yaml",
+            "comment": "Core persona configuration",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/persona_meta.json",
+            "comment": "Core persona metadata",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/config.json",
+            "comment": "Translation engine configuration",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        }
+    ],
+    "CORE": [
+        {
+            "path": "/root/nomis_project/core/deepecho.py",
+            "comment": "Deepecho module",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/emotion_classifier.py",
+            "comment": "Emotion classifier",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/integrity_check.py",
+            "comment": "Integrity checks",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/memory_maintainer.py",
+            "comment": "Memory retrieval (SQLite + FAISS)",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "memory/retrieval.sqlite",
+                "memory/retrieval_index.faiss"
+            ]
+        },
+        {
+            "path": "/root/nomis_project/core/reflection.py",
+            "comment": "Reflection engine",
+            "status": "PRESUMED WORKING",
+            "interacts_with": [
+                "core/self_training.py",
+                "core/memory_maintainer.py"
+            ]
+        },
+        {
+            "path": "/root/nomis_project/core/response_scheduler.py",
+            "comment": "Response scheduler (FastPath/HeavyPath)",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/self_audit.py",
+            "comment": "Self-audit module",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/core/self_training.py",
+            "comment": "Self-training module",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "core/memory_maintainer.py",
+                "translation_engine/src/self_train_loop.py"
+            ]
+        }
+    ],
+    "MEMORY": [
+        {
+            "path": "/root/nomis_project/memory/entries.jsonl",
+            "comment": "Memory entries",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/memory/macro_summaries.json",
+            "comment": "Macro summaries",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/memory/retrieval.sqlite",
+            "comment": "SQLite memory storage",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/memory/retrieval_index.faiss",
+            "comment": "FAISS index",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        }
+    ],
+    "MODELS": [
+        {
+            "path": "/root/nomis_project/models/fast_model/",
+            "comment": "Fast model folder",
+            "status": "PRESENT FOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/models/heavy_model/",
+            "comment": "Heavy model folder",
+            "status": "PRESENT FOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/models/lora/registry.json",
+            "comment": "LoRA registry",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        }
+    ],
+    "CLI & UI": [
+        {
+            "path": "/root/nomis_project/cli/",
+            "comment": "CLI commands (nomisctl)",
+            "status": "PRESENT FOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/ui/tui_dashboard.py",
+            "comment": "TUI dashboard",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "core/reflection.py",
+                "core/response_scheduler.py"
+            ]
+        }
+    ],
+    "INTERFACES": [
+        {
+            "path": "/root/nomis_project/interfaces/adapter_telegram.py",
+            "comment": "Telegram adapter",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "core/response_scheduler.py"
+            ]
+        },
+        {
+            "path": "/root/nomis_project/interfaces/adapter_voice.py",
+            "comment": "Voice adapter",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "core/response_scheduler.py"
+            ]
+        },
+        {
+            "path": "/root/nomis_project/interfaces/adapter_webhook.py",
+            "comment": "Webhook adapter",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": [
+                "core/response_scheduler.py"
+            ]
+        }
+    ],
+    "INFRASTRUCTURE": [
+        {
+            "path": "/root/nomis_project/infra/health_aggregator.py",
+            "comment": "Health aggregator",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/infra/supervisord.conf",
+            "comment": "Supervisord configuration",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/infra/watchdog.py",
+            "comment": "Watchdog for health checks",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        }
+    ],
+    "MEDIA": [
+        {
+            "path": "/root/nomis_project/media/generator/media_generator.py",
+            "comment": "Media generator",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/media/manifest.json",
+            "comment": "Media manifest",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        }
+    ],
+    "TESTS & TOOLS": [
+        {
+            "path": "/root/nomis_project/tests/",
+            "comment": "Unit, integration, e2e tests",
+            "status": "PRESENT FOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/tools/load_test.py",
+            "comment": "Load testing",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/tools/lora_ab_test.py",
+            "comment": "LoRA A/B testing",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/tools/reindex_embeddings.py",
+            "comment": "Reindex embeddings",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        }
+    ],
+    "TRANSLATION ENGINE": [
+        {
+            "path": "/root/nomis_project/translation_engine/db/nomis_translation.sqlite",
+            "comment": "Translation SQLite DB",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/requirements.txt",
+            "comment": "Translation engine requirements",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/api.py",
+            "comment": "Translation engine API",
+            "status": "PRESUMED WORKING",
+            "interacts_with": [
+                "translation_engine/db/nomis_translation.sqlite",
+                "translation_engine/src/translate.py"
+            ]
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/asr.py",
+            "comment": "ASR module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/embeddings.py",
+            "comment": "Embedding lookup",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/faiss_index.py",
+            "comment": "FAISS index module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/postedit_llm.py",
+            "comment": "LLM post-edit module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/self_train_loop.py",
+            "comment": "Self-training loop",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/semantic_check.py",
+            "comment": "Semantic check module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/telegram_bot.py",
+            "comment": "Translation Telegram bot",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/train_lora.py",
+            "comment": "LoRA training",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/translate.py",
+            "comment": "MT module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/tts.py",
+            "comment": "TTS module",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/translation_engine/src/utils.py",
+            "comment": "Utility functions",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        }
+    ],
+    "LOGS & CHRONICLES": [
+        {
+            "path": "/root/nomis_project/chronicles/audit_log.md",
+            "comment": "Audit log",
+            "status": "FILLED WITH PLACEHOLDER",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/logs/env_check.json",
+            "comment": "Environment check log",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        },
+        {
+            "path": "/root/nomis_project/logs/setup-report.json",
+            "comment": "Setup report log",
+            "status": "PRESUMED WORKING",
+            "interacts_with": []
+        }
+    ]
+}
