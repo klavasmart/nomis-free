@@ -1,6 +1,6 @@
 import os, sys
-if os.getenv('NOMIS_ENABLE_WEBHOOK','0').lower() not in ('1','true','yes'):
-    print('[adapter_webhook] disabled by NOMIS_ENABLE_WEBHOOK', flush=True)
+if os.getenv('NOMIS_DISABLE_WEBHOOK','0').lower() in ('1','true','yes'):
+    print('[adapter_webhook] disabled by NOMIS_DISABLE_WEBHOOK', flush=True)
     sys.exit(0)
 
 import logging
@@ -24,6 +24,28 @@ memory_router = APIRouter(prefix="/memory")
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 logger = logging.getLogger(__name__)
+
+def _strip_stream_tags(x: str) -> str:
+    import re
+    if not x:
+        return x
+    # типовые ярлыки разных форматов
+    tags = r"user|assistant|human|inst|instr|sys|system|context|prompt|input|output|assistant_reply"
+    patterns = [
+        rf"\[/?(?:{tags})\]",                  # [USER], [/CONTEXT], [ASSISTANT]
+        rf"<<\s*/?\s*(?:{tags})\s*>>",         # <<HUMAN>>, <</USER>>
+        rf"</?\s*(?:{tags})\s*>",              # <INST>, </SYSTEM>
+        r"</?s>",                              # <s> </s>
+        r"<\|im_start\|>|<\|im_end\|>",        # chatml (<|im_start|>, <|im_end|)
+        r"^\s*(?:HUMAN|ASSISTANT|USER|SYSTEM)\s*:?\s*",  # префиксы строк
+        r"\[[a-z]{2,15}\]",                    # одиночные ярлыки: [web], [aside] и т.п.
+    ]
+    for pat in patterns:
+        x = re.sub(pat, "", x, flags=re.I | re.M)
+    x = re.sub(r"\s{2,}", " ", x)
+    return x.strip()
+
+SANITIZE_STREAM = os.getenv('NOMIS_SSE_STRIP_TAGS','0') not in ('0','', 'false','False')
 
 def _strip_stream_tags(x: str) -> str:
     import re
@@ -343,6 +365,7 @@ async def process_sse(req: Request):
                 yielded_any = True
                 payload = payload.rstrip("\n")
                 logger.debug("SSE chunk sent", extra={"length": len(payload), "preview": payload[:120]})
+                payload = _strip_stream_tags(payload) if SANITIZE_STREAM else payload
                 yield f"data: {payload}\n\n"
 
             # если ничего не пришло — прямой фолбэк в модель

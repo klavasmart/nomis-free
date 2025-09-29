@@ -1,68 +1,162 @@
 #!/usr/bin/env bash
-# Простая утилита управления Nomis services.
-# usage: nomisctl start|stop|status|restart|logs|tail
+set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")"/.. && pwd)"
-SUPERVISORD_CONF="$ROOT/services/supervisord_nomis.conf"
-SUPERVISORCTL=$(command -v supervisorctl || true)
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+LOG_DIR="$ROOT/logs"
+PID_FILE="$LOG_DIR/nomis-web.pid"
+LOG_FILE="$LOG_DIR/nomis-web.log"
+HOST="${NOMIS_HOST:-127.0.0.1}"
+PORT="${NOMIS_PORT:-8090}"
+PYTHON_BIN="${PYTHON_BIN:-}"
+UVICORN_BIN="${UVICORN_BIN:-}"
 
-start_supervisor() {
-  if [ -f "$SUPERVISORD_CONF" ]; then
-    echo "Starting supervisord (if not running)..."
-    if ! pgrep -x supervisord >/dev/null 2>&1; then
-      supervisord -c "$SUPERVISORD_CONF"
-      sleep 1
-    fi
-    $SUPERVISORCTL -c "$SUPERVISORD_CONF" status || true
-    echo "Supervisor started and configured services should be running."
+if [[ -z "$PYTHON_BIN" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python3)"
+  elif [[ -x "$ROOT/venv/bin/python" ]]; then
+    PYTHON_BIN="$ROOT/venv/bin/python"
   else
-    echo "Supervisord conf not found; launching uvicorn processes directly (background)."
-    nohup "$ROOT/memory_engine/venv/bin/uvicorn" memory_server:app --host 127.0.0.1 --port 8001 --reload > "$ROOT/logs/memory_engine.log" 2>&1 &
-    nohup "$ROOT/agent/venv/bin/uvicorn" agent.agent_server:app --host 127.0.0.1 --port 8002 --reload > "$ROOT/logs/agent.log" 2>&1 &
-    if [ -f "$ROOT/jan/mini_app.py" ]; then
-      nohup "$ROOT/jan/venv/bin/uvicorn" jan.mini_app:app --host 127.0.0.1 --port 8080 --reload > "$ROOT/logs/jan.log" 2>&1 &
-    fi
-    echo "Started uvicorn processes (background)."
+    PYTHON_BIN="$(command -v python || true)"
   fi
+fi
+
+if [[ -z "$PYTHON_BIN" ]]; then
+  echo "python3 не найден. Убедись, что он установлен." >&2
+  exit 1
+fi
+
+if [[ -z "$UVICORN_BIN" ]]; then
+  candidates=(
+    "$ROOT/venv/bin/uvicorn"
+    "$ROOT/.venv/bin/uvicorn"
+    "$HOME/miniconda3/envs/dml-env/bin/uvicorn"
+    "$HOME/.pyenv/shims/uvicorn"
+  )
+  for candidate in "${candidates[@]}"; do
+    if [[ -x "$candidate" ]]; then
+      UVICORN_BIN="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$UVICORN_BIN" ]]; then
+    if command -v uvicorn >/dev/null 2>&1; then
+      UVICORN_BIN="$(command -v uvicorn)"
+    else
+      UVICORN_BIN="$PYTHON_BIN -m uvicorn"
+    fi
+  fi
+fi
+
+mkdir -p "$LOG_DIR"
+
+_spawn_uvicorn() {
+  local cmd
+  if [[ "$UVICORN_BIN" == *" "* ]]; then
+    cmd="$UVICORN_BIN interfaces.nomis_service:app --host $HOST --port $PORT"
+  else
+    cmd="$UVICORN_BIN interfaces.nomis_service:app --host $HOST --port $PORT"
+  fi
+  NOMIS_ENABLE_WEBHOOK=1 NOMIS_HOST="$HOST" NOMIS_PORT="$PORT" nohup bash -lc "$cmd" >> "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
 }
 
-stop_supervisor() {
-  if [ -n "$SUPERVISORCTL" ] && [ -f "$SUPERVISORD_CONF" ]; then
-    $SUPERVISORCTL -c "$SUPERVISORD_CONF" stop all || true
-    echo "Stopped processes via supervisorctl."
-  else
-    pkill -f "uvicorn.*memory_server:app" || true
-    pkill -f "uvicorn.*agent.agent_server:app" || true
-    pkill -f "uvicorn.*jan.mini_app:app" || true
-    echo "Killed uvicorn processes."
+_find_running_pid() {
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE")"
+    if [[ -n "$pid" ]] && kill -0 "$pid" >/dev/null 2>&1; then
+      echo "$pid"
+      return 0
+    fi
   fi
+  local pg
+  pg="$(pgrep -f "uvicorn .*interfaces\.adapter_webhook" | head -n 1 || true)"
+  if [[ -n "$pg" ]]; then
+    echo "$pg"
+    return 0
+  fi
+  return 1
+}
+
+start() {
+  if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" >/dev/null 2>&1; then
+    echo "nomis-web уже запущен (pid $(cat "$PID_FILE"))."
+    exit 0
+  fi
+
+  if pgrep -f "uvicorn .*interfaces\.adapter_webhook" >/dev/null 2>&1; then
+    echo "Обнаружен уже работающий uvicorn (interfaces.adapter_webhook). Используй 'nomisctl stop' или systemd." >&2
+    exit 1
+  fi
+
+  echo "Запускаю nomis-web (interfaces.adapter_webhook) на $HOST:$PORT..."
+  : > "$LOG_FILE"
+  _spawn_uvicorn
+  sleep 1
+  status || true
+}
+
+stop() {
+  local pid
+  pid="$(_find_running_pid || true)"
+  if [[ -n "$pid" ]]; then
+    kill "$pid" >/dev/null 2>&1 || true
+    sleep 1
+    if kill -0 "$pid" >/dev/null 2>&1; then
+      kill -9 "$pid" >/dev/null 2>&1 || true
+    fi
+    echo "Остановлен nomis-web (pid $pid)."
+  else
+    echo "Активных процессов nomis-web не найдено."
+  fi
+  rm -f "$PID_FILE"
 }
 
 status() {
-  echo "Processes (ps aux | grep -E 'memory_server|agent_server|mini_app' ):"
-  ps aux | egrep 'memory_server:app|agent.agent_server:app|jan.mini_app:app' | egrep -v 'egrep' || true
-  echo
-  echo "Supervisor status (if available):"
-  if [ -n "$SUPERVISORCTL" ] && [ -f "$SUPERVISORD_CONF" ]; then
-    $SUPERVISORCTL -c "$SUPERVISORD_CONF" status || true
+  local pid
+  pid="$(_find_running_pid || true)"
+  if [[ -n "$pid" ]]; then
+    echo "nomis-web запущен (pid $pid, лог $LOG_FILE)."
+    return
   fi
+  echo "nomis-web не запущен."
 }
 
 logs() {
-  ls -1 "$ROOT/logs" || true
-  echo "--- tail -n 200 /path/to/log ---"
+  if [[ ! -f "$LOG_FILE" ]]; then
+    echo "Лог-файл ещё не создан: $LOG_FILE"
+    exit 0
+  fi
+  tail -n 200 "$LOG_FILE"
 }
 
-taillogs() {
-  tail -n 200 -f "$ROOT/logs/agent.log" "$ROOT/logs/memory_engine.log" "$ROOT/logs/jan.log"
+tail_logs() {
+  if [[ ! -f "$LOG_FILE" ]]; then
+    echo "Лог-файл ещё не создан: $LOG_FILE"
+    exit 0
+  fi
+  tail -f "$LOG_FILE"
 }
 
-case "$1" in
-  start) start_supervisor ;;
-  stop) stop_supervisor ;;
-  restart) stop_supervisor; sleep 1; start_supervisor ;;
+usage() {
+  cat <<USAGE
+Usage: nomisctl <command>
+  start   - запуск FastAPI сервиса (interfaces.adapter_webhook)
+  stop    - остановка сервиса
+  status  - показывает, запущен ли сервис
+  logs    - последние 200 строк логов
+  tail    - потоковое чтение логов
+
+Переменные окружения:
+  NOMIS_HOST, NOMIS_PORT, UVICORN_BIN
+USAGE
+}
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
   status) status ;;
   logs) logs ;;
-  tail) taillogs ;;
-  *) echo "Usage: $0 {start|stop|restart|stop|status|logs|tail}"; exit 2 ;;
-esac
+  tail) tail_logs ;;
+  *) usage ; exit 1 ;;
+ esac

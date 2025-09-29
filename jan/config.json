@@ -1,6 +1,0 @@
-{
-  "model": "../models/mistral-7b/mistral-7b-q4_K_M.gguf",
-  "memory_api": "http://127.0.0.1:8001",
-  "agent_api": "http://127.0.0.1:8002",
-  "max_context": 2048
-}

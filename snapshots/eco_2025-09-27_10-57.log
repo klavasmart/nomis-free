@@ -1,0 +1,71 @@
+=== Nomis Ecosystem Snapshot ===
+Timestamp: 2025-09-27 07:57:06 UTC
+
+>>> Processes (ports 8010=LLM, 8090=WEB)
+LISTEN 0      2048        127.0.0.1:8010       0.0.0.0:*    users:(("python",pid=3438510,fd=16))                                                                                                                                                                                                             
+LISTEN 0      2048        127.0.0.1:8090       0.0.0.0:*    users:(("python",pid=1753369,fd=13))                                                                                                                                                                                                             
+
+>>> Active model symlink
+lrwxrwxrwx 1 root root 40 Sep 19 21:44 models/active/current.gguf -> /root/models/mythomax-l2-13b.Q5_K_M.gguf
+
+>>> llama_cpp.server models API
+LLM models: nomis
+
+>>> Web health
+{
+  "ok": true
+}
+
+>>> Configs
+  llm_url: "http://127.0.0.1:8010/v1"
+  model_name: "nomis"
+fast_path_max_chars: 40          # короче -> fast
+force_heavy_min_len: 120         # длиннее -> принудительно heavy
+
+>>> Memory files
+-rw-r--r-- 1 root root 100K Sep 25 13:37 memory/retrieval.sqlite
+-rw-r--r-- 1 root root 146K Sep 27 10:38 memory/retrieval_index.faiss
+-rw-r--r-- 1 root root  42K Sep 27 10:38 storage/entries.jsonl
+
+>>> Memory stats
+entries.jsonl: 135 lines
+retrieval.sqlite entries: 98
+
+>>> Live Architecture Map
+[UI: web/chat, Telegram]
+   │
+   ▼
+[nomis-web :8090] (✔)
+   │
+   ▼
+[architect_grain.py]
+   │
+   ▼
+[response_scheduler.py]
+ ┌──────┬──────────────┬──────────┐
+ ▼      ▼              ▼          ▼
+deepecho model_adapter reflection  ...
+   │          │
+   │          ▼
+   │   [llama_cpp.server :8010] (✔, model=nomis)
+   │
+   ▼
+[memory_maintainer.py]
+   │
+   ├─ storage/entries.jsonl
+   ├─ memory/retrieval.sqlite
+   └─ memory/retrieval_index.faiss
+
+>>> Mermaid Diagram (for docs/ARCHITECTURE_OVERVIEW.md)
+```mermaid
+graph TD
+  UI[UI: web/chat, Telegram] --> WEB[nomis-web :8090]
+  WEB --> AGR[architect_grain.py]
+  AGR --> RS[response_scheduler.py]
+  RS --> D[deepecho]
+  RS --> MA[model_adapter]
+  RS --> R[reflection]
+  MA --> LLM[llama_cpp.server :8010]
+  LLM --> MEM[memory_maintainer]
+  MEM -->|jsonl/sqlite/faiss| STORAGE[(storage + memory)]
+

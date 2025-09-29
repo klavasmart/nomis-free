@@ -1,0 +1,150 @@
+:root {
+  color-scheme: dark light;
+  --bg: #0d1117;
+  --panel: #161b22;
+  --accent: #2b90d9;
+  --text: #e6edf3;
+  --text-secondary: #8b949e;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  min-height: 100vh;
+}
+
+.chat-shell {
+  margin: 0 auto;
+  max-width: 960px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px 16px;
+  box-sizing: border-box;
+  gap: 16px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+header h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.status {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.message {
+  display: grid;
+  row-gap: 6px;
+}
+
+.message .meta {
+  display: flex;
+  gap: 8px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.message.user {
+  align-self: flex-end;
+}
+
+.message.assistant {
+  align-self: stretch;
+}
+
+.message .bubble {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(43, 144, 217, 0.08);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message.user .bubble {
+  background: rgba(43, 144, 217, 0.18);
+}
+
+.message.assistant .bubble {
+  background: rgba(64, 190, 87, 0.12);
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.composer textarea {
+  flex: 1;
+  resize: vertical;
+  min-height: 60px;
+  max-height: 200px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--panel);
+  color: inherit;
+  padding: 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  box-sizing: border-box;
+}
+
+.composer button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.composer button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.composer button:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+
+@media (max-width: 640px) {
+  .chat-shell {
+    padding: 16px;
+  }
+  header h1 {
+    font-size: 1.2rem;
+  }
+  .messages {
+    padding: 12px;
+  }
+}
