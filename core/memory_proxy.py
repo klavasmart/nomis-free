@@ -1,5 +1,8 @@
 import os, json, time, glob, traceback
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from core.memory_maintainer import MemoryMaintainer
 
 BASE = Path(__file__).resolve().parent.parent
 MEM_DIR = BASE / "memory"
@@ -116,26 +119,61 @@ def build_faiss_index(embedding_model_name=EMBED_MODEL, force_rebuild=False):
     ensure_memory_files()
     try:
         if not HAS_EMBED:
-            return {"status":"no_embeddings"}
+            return {"status": "no_embeddings"}
+        maintainer = MemoryMaintainer()
+        records = maintainer.all_entries()
+        texts: List[str] = []
+        meta_rows: List[Dict[str, Any]] = []
+        for rec in records:
+            text = (rec.get("text") or "").strip()
+            if not text:
+                continue
+            index_id = len(texts)
+            texts.append(text)
+            meta_dict = rec.get("metadata") or {}
+            path_hint = meta_dict.get("path") or meta_dict.get("source")
+            meta_rows.append(
+                {
+                    "id": index_id,
+                    "snippet": text[:400].replace("\n", " "),
+                    "metadata": meta_dict,
+                    "path": path_hint,
+                    "created_at": rec.get("created_at"),
+                    "origin": rec.get("origin"),
+                    "sqlite_id": rec.get("sqlite_id"),
+                }
+            )
+
+        if not texts:
+            return {"status": "no_items"}
+
         model = SentenceTransformer(embedding_model_name)
-        items = list_svitki()
-        if not items:
-            return {"status":"no_items"}
-        texts = [it["text"] for it in items]
-        import numpy as np
-        embs = model.encode(texts, convert_to_numpy=True)
-        embs = embs / (np.linalg.norm(embs, axis=1, keepdims=True)+1e-9)
-        d = embs.shape[1]
+        embs = model.encode(
+            texts,
+            batch_size=64,
+            show_progress_bar=True,
+            convert_to_numpy=True,
+        )
+        embs = embs.astype("float32")
+        norms = np.linalg.norm(embs, axis=1, keepdims=True)
+        embs = embs / np.clip(norms, 1e-9, None)
+        dim = embs.shape[1]
         import faiss
-        index = faiss.IndexFlatIP(d)
-        index.add(embs.astype('float32'))
+
+        index = faiss.IndexFlatIP(dim)
+        index.add(embs)
         faiss.write_index(index, str(RETRIEVAL_INDEX))
-        meta = {"dim": d, "count": len(texts), "items": [{"id":i,"path":it["path"],"snippet":it["text"][:400].replace("\n"," ")} for i,it in enumerate(items)]}
-        RETRIEVAL_META.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-        return {"status":"ok", "count": len(texts)}
+
+        meta_payload = {
+            "dim": dim,
+            "count": len(texts),
+            "items": meta_rows,
+        }
+        RETRIEVAL_META.write_text(json.dumps(meta_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"status": "ok", "count": len(texts)}
     except Exception as e:
         traceback.print_exc()
-        return {"status":"error", "error": str(e)}
+        return {"status": "error", "error": str(e)}
 
 def search_faiss(query, topk=3, embedding_model_name=EMBED_MODEL):
     ensure_memory_files()
@@ -156,32 +194,185 @@ def search_faiss(query, topk=3, embedding_model_name=EMBED_MODEL):
             if idx < 0:
                 continue
             item = meta.get("items", [])[int(idx)] if meta else None
-            results.append({"score": float(score), "path": item.get("path") if item else None, "snippet": item.get("snippet") if item else None})
+            if not item:
+                continue
+            results.append(
+                {
+                    "score": float(score),
+                    "path": item.get("path"),
+                    "snippet": item.get("snippet"),
+                    "metadata": item.get("metadata") or {},
+                }
+            )
         return {"status":"ok", "results": results}
     except Exception as e:
         traceback.print_exc()
         return {"status":"error", "error": str(e)}
 
 # -------------------------------
-# Класс для тестов
+# Memory facade used across services/tests
 # -------------------------------
 class MemoryProxy:
+    def __init__(self) -> None:
+        ensure_memory_files()
+        self.short_term_path = SHORT_TERM_FILE
+        self.macro_path = MACRO_FILE
+        self.retrieval_index_path = RETRIEVAL_INDEX
+        self.retrieval_meta_path = RETRIEVAL_META
+        self._memory = MemoryMaintainer()
+
+    # ---- compatibility statics -----------------------------------
     @staticmethod
-    def list_recent_svitki(limit=5):
+    def has_embeddings() -> bool:
+        return HAS_EMBED
+
+    @staticmethod
+    def list_recent_svitki(limit: int = 5) -> List[Dict[str, Any]]:
         return list_svitki()[-limit:]
 
     @staticmethod
-    def add_entry_short_term(user_msg, reply):
+    def add_entry_short_term(user_msg: str, reply: str) -> None:
         append_short_term(user_msg, reply)
 
     @staticmethod
-    def build_index():
-        return build_faiss_index()
+    def build_index(force_rebuild: bool = False):
+        return build_faiss_index(force_rebuild=force_rebuild)
 
     @staticmethod
-    def search_index(query, topk=3):
+    def search_index(query: str, topk: int = 3):
         return search_faiss(query, topk)
 
-    @staticmethod
-    def has_embeddings():
-        return HAS_EMBED
+    # ---- JSON helpers used by auxiliary services -----------------
+    def load_json(self, path: Path) -> List[Dict[str, Any]]:
+        try:
+            text = path.read_text(encoding="utf-8")
+            data = json.loads(text or "[]")
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+        return []
+
+    def save_json(self, path: Path, data: Any) -> None:
+        try:
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    # ---- High-level operations -----------------------------------
+    def add_svitok(self, title: str, body: str, *, embed: bool = True) -> str:
+        path = add_svitok(title, body)
+        metadata = {"title": title, "path": path, "source": "svitok"}
+        self._memory.add_entry(type="svitok", content=body, metadata=metadata)
+        if embed and HAS_EMBED:
+            build_faiss_index()
+        return path
+
+    def simple_retrieval(self, query: str, topk: int = 5) -> List[Dict[str, Any]]:
+        hits = self._memory.search(query, top_k=max(1, topk))
+        results: List[Dict[str, Any]] = []
+        for hit in hits:
+            snippet = (hit.get("text") or "").strip()
+            results.append({
+                "snippet": snippet,
+                "metadata": hit.get("meta") or {},
+            })
+        return results
+
+    def retrieval_by_vector(self, query: str, topk: int = 3) -> List[Dict[str, Any]]:
+        res = search_faiss(query, topk)
+        if isinstance(res, dict) and res.get("status") == "ok":
+            return res.get("results", [])
+        return []
+
+    def get_short_context(self, limit: int = SHORT_TERM_LIMIT) -> List[str]:
+        entries = self.load_json(self.short_term_path)[: max(0, limit)]
+        context: List[str] = []
+        for item in entries:
+            parts = []
+            if item.get("user"):
+                parts.append(str(item["user"]))
+            reply = item.get("reply") or item.get("text")
+            if reply:
+                parts.append(str(reply))
+            text = " → ".join(p.strip() for p in parts if p)
+            if text:
+                context.append(text[:400])
+        return context
+
+    def try_direct_answer(self, query: str) -> Optional[str]:
+        needle = (query or "").strip().lower()
+        if not needle:
+            return None
+        for entry in self.load_json(self.short_term_path):
+            candidate = str(entry.get("reply") or entry.get("text") or "").strip()
+            if candidate and needle in candidate.lower():
+                return candidate
+        for entry in self.load_json(self.macro_path):
+            candidate = str(entry.get("summary") or "").strip()
+            if candidate and needle in candidate.lower():
+                return candidate
+        return None
+
+    def retrieve_topk(self, query: str, k: int = 3) -> List[str]:
+        vector_hits = self.retrieval_by_vector(query, topk=k)
+        snippets = [h.get("snippet", "") for h in vector_hits if h.get("snippet")]
+        if len(snippets) >= k:
+            return snippets[:k]
+        text_hits = self.simple_retrieval(query, topk=k)
+        for hit in text_hits:
+            snippet = hit.get("snippet") or ""
+            if snippet and snippet not in snippets:
+                snippets.append(snippet)
+            if len(snippets) >= k:
+                break
+        return snippets[:k]
+
+    def assemble_prompt(self, user_text: str, extra_context: Optional[List[str]] = None) -> str:
+        try:
+            from core.config import load_persona
+
+            persona = load_persona()
+        except Exception:
+            persona = {}
+        persona_name = persona.get("name") or persona.get("title") or "Nomis"
+        persona_rules = persona.get("style", {}).get("guardrails") or "Работай аккуратно и уточняй детали при необходимости."
+
+        short = self.load_json(self.short_term_path)[-SHORT_TERM_LIMIT:]
+        short_lines = []
+        for item in short:
+            user = (item.get("user") or "").strip()
+            reply = (item.get("reply") or item.get("text") or "").strip()
+            if user or reply:
+                short_lines.append(f"{user or 'user'} → {reply}".strip())
+
+        macro = self.load_json(self.macro_path)
+        macro_lines = [str(it.get("summary", "")).strip() for it in macro[:5] if it.get("summary")]
+
+        retrieval_lines = self.retrieve_topk(user_text, k=3)
+        extra_lines = [ctx.strip() for ctx in extra_context or [] if ctx]
+
+        sections: List[str] = []
+        sections.append(f"Ты — {persona_name}. {persona_rules}")
+        if macro_lines:
+            sections.append("[MACRO]" + "\n" + "\n".join(macro_lines))
+        if short_lines:
+            sections.append("[SHORT_TERM]" + "\n" + "\n".join(short_lines))
+        if retrieval_lines:
+            sections.append("[RETRIEVAL]" + "\n" + "\n".join(retrieval_lines))
+        if extra_lines:
+            sections.append("[EXTRA]" + "\n" + "\n".join(extra_lines))
+
+        sections.append(f"[USER]\n{user_text.strip()}")
+        sections.append("Nomis:")
+        return "\n\n".join(section for section in sections if section.strip())
+
+    # Legacy helper used in older flows
+    def add_short(self, role: str, text: str) -> None:
+        text = (text or "").strip()
+        if not text:
+            return
+        if role == "user":
+            append_short_term(text, "")
+        else:
+            append_short_term("", text)

@@ -1,0 +1,225 @@
+bash <<'SH'
+set -euo pipefail
+
+# где живёт проект
+ROOT="${ROOT:-~/nomis_project}"
+cd "$ROOT"
+mkdir -p docs
+
+# всё делаем в одном Python-запуске: пишем файл, чанкуем и шлём в /memory/append, затем проверяем поиск
+python3 - <<'PY'
+import os, pathlib, textwrap, requests
+
+# --- 1) ПОЛНЫЙ документ (вставлен как сырой текст; можно менять тут при желании) ---
+DOC = r'''Nomis — живая архитектура и экосистема
+
+Актуализация: 2025-09-29 10:22 UTC
+
+> Жизненный цикл: персона → планировщик → память/RAG → LLM → рефлексия → запись в память.
+> Все сервисы слушают только 127.0.0.1 (loopback). Для внешнего доступа — reverse-proxy с аутентификацией.
+> Принципы: минимальная связность, прозрачные интерфейсы, лёгкая заменяемость компонентов.
+
+---
+
+## 1) Картина целиком (high-level)
+
+```text
+[UI (web/chat, Telegram, voice)] ──HTTP/SSE──▶ [interfaces/nomis_service.py (nomis-web, :8090)]
+      │                                           │ health / metrics / openapi / static
+      │                                           ▼
+      │                                   [core/architect_grain.py]
+      │                                           │
+      │                                           ▼
+      │                                [core/response_scheduler.py]
+      │                   ┌───────────────┬───────────────┬───────────────┐
+      │                   ▼               ▼               ▼               ▼
+      │         [core/deepecho.py] [core/model_adapter.py] [core/reflection.py]
+      │                   │              │ (OpenAI-совм.) │
+      │                   │              ▼                │
+      │                   │     llama_cpp.server (nomis-llm, :8010)
+      │                   │              ▲    alias=model "nomis"
+      │                   ▼              │
+      │            RAG-контекст          │
+      │                   │              │
+      │                   ▼              │
+      │         [core/memory_maintainer.py] ◀── [memory/short_term.json, macro_summaries.json]
+      │                   │
+      │   storage/entries.jsonl, memory/retrieval.sqlite, memory/retrieval_index.faiss
+      │
+   logs/metrics ──▶ observability/*, grafana/*
+Системные процессы:
+
+nomis-llm — llama_cpp.server на 127.0.0.1:8010/v1, модель под алиасом nomis.
+
+nomis-web — HTTP-сервис (nomis_service.py) на 127.0.0.1:8090.
+
+observability — логи (logs/), метрики (/metrics), опц. Grafana.
+
+2) Интерфейсы и I/O
+/models/health, /core/status, /core/whoami, /process, /process/sse
+
+/memory/search, /memory/recent, /memory/append, /memory/health
+
+/metrics (Prometheus), /assets (статик)
+
+3) Оркестратор
+core/architect_grain.py — инициализация (конфиги, персона, память, планировщик)
+
+core/response_scheduler.py — решает fast|heavy, outline-fallback
+
+core/deepecho.py — собирает system prompt (persona + RAG-хиты)
+
+core/model_adapter.py — клиент к LLM (OpenAI-совм.)
+
+core/reflection.py — анти-эхо/чистка
+
+4) Память и RAG
+Слои памяти:
+
+storage/entries.jsonl — источник истины
+
+memory/retrieval.sqlite — FTS5
+
+memory/retrieval_index.faiss (+ meta.json) — векторный индекс
+
+memory/short_term.json, memory/macro_summaries.json
+
+RAG-пайплайн:
+
+Индексация источников → jsonl/sqlite/faiss
+
+Поиск (FTS5 + векторный top-K)
+
+Ранжирование (persona/authority/свежесть/сессия)
+
+Сборка промпта (persona + сниппеты)
+
+Генерация (LLM, fast|heavy)
+
+Пост-процессинг (reflection/анти-эхо)
+
+Запись в память (+ idem-cache)
+
+5) Observability
+nomis_requests_total{route,ok,idempotent}
+
+nomis_latency_seconds{route} (p95/p99 в PromQL)
+
+nomis_tokens_total{type="prompt|completion",route}
+
+nomis_fallbacks_total{reason}
+
+nomis_memory_hits_total{engine="hybrid|fts|faiss"}
+(опц.) nomis_rag_retrieval_hitrate, nomis_rag_index_freshness_seconds,
+nomis_hallucination_rate, nomis_tokens_cost_per_1k
+
+6) Конфиги/ENV
+LLM_URL=http://127.0.0.1:8010/v1
+NOMIS_MODEL=nomis
+NOMIS_PORT=8090
+
+Пример config/thresholds.yaml:
+
+yaml
+Копировать код
+fast:
+  max_tokens: 200
+  timeout_ms: 1500
+heavy:
+  max_tokens: 900
+  timeout_ms: 25000
+rag:
+  k: 6
+  max_ctx_chars: 8000
+fallback:
+  enabled: true
+  timeout_ms: 22000
+7) Контракты API (коротко)
+GET /models/health; GET /core/status; GET /core/whoami
+POST /process; POST /process/sse
+GET /memory/search; GET /memory/recent; POST /memory/append; GET /memory/health
+GET /metrics
+
+8) Runbook (минимум)
+LLM:
+python -m llama_cpp.server --model models/active/current.gguf --model_alias nomis
+--chat_format chatml --n_ctx 4096 --n_threads 8 --host 127.0.0.1 --port 8010
+
+WEB:
+uvicorn interfaces.nomis_service:app --host 127.0.0.1 --port 8090
+
+Проверка:
+curl -s http://127.0.0.1:8090/models/health
+curl -s -X POST http://127.0.0.1:8090/process -H 'Content-Type: application/json' -d '{"text":"ping"}'
+curl -s http://127.0.0.1:8090/metrics | head -n 10
+'''
+
+--- 2) записываем файл ---
+root = os.environ.get("ROOT", os.path.expanduser("~/nomis_project"))
+p = pathlib.Path(root)/"docs"/"nomis_arch_ru.txt"
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(DOC, encoding="utf-8")
+print(f"[ok] wrote: {p}")
+
+--- 3) чанкуем и загружаем в память ---
+url = "http://127.0.0.1:8090/memory/append"
+chunks = textwrap.wrap(DOC, width=1200, replace_whitespace=False, drop_whitespace=False)
+sent = 0
+for i, chunk in enumerate(chunks, 1):
+payload = {
+"role": "system",
+"text": chunk,
+"meta": {"tag":"doc","section": i, "source": str(p), "authority": True}
+}
+r = requests.post(url, json=payload, timeout=20)
+r.raise_for_status()
+sent = i
+print(f"[ok] uploaded chunks: {sent}")
+
+--- 4) быстрая проверка поиска (без jq) ---
+r = requests.get("http://127.0.0.1:8090/memory/search",
+params={"q":"Жизненный цикл персона планировщик память RAG","k":5},
+timeout=20)
+r.raise_for_status()
+resp = r.json()
+hits = resp.get("hits")
+if isinstance(hits, dict):
+items = hits.get("hits", [])
+elif isinstance(hits, list):
+items = hits
+else:
+items = []
+print("[check] top snippets:")
+for h in items[:5]:
+txt = (h.get("text") if isinstance(h, dict) else str(h)) or ""
+print("-", txt[:160])
+PY
+SH
+
+bash
+Копировать код
+
+Если хочется **через nano**, то делай два шага (оба простые и не ломаются):
+
+1) Открыть файл и вставить текст вручную (документ у тебя уже выше в скрипте, но можно отдельно):
+```bash
+mkdir -p ~/nomis_project/docs
+nano -L -E -T 2 ~/nomis_project/docs/nomis_arch_ru.txt
+# вставляешь текст полностью → Ctrl+O Enter → Ctrl+X
+Залить содержимое в память (аккуратный одношот без jq):
+
+bash
+Копировать код
+python3 - <<'PY'
+import requests, textwrap, pathlib, os
+p = pathlib.Path(os.path.expanduser('~/nomis_project/docs/nomis_arch_ru.txt'))
+txt = p.read_text(encoding='utf-8')
+chunks = textwrap.wrap(txt, width=1200, replace_whitespace=False, drop_whitespace=False)
+for i,chunk in enumerate(chunks,1):
+    r = requests.post('http://127.0.0.1:8090/memory/append',
+                      json={"role":"system","text":chunk,
+                            "meta":{"tag":"doc","section":i,"source":str(p),"authority":True}},
+                      timeout=20)
+    r.raise_for_status()
+print(f"[ok] uploaded {i} chunks")
+PY

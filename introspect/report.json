@@ -1,0 +1,799 @@
+{
+  "http": {
+    "base": "http://127.0.0.1:8090",
+    "health": {
+      "ok": true
+    },
+    "openapi": {
+      "openapi": "3.1.0",
+      "info": {
+        "title": "nomis-web",
+        "version": "real-1.1"
+      },
+      "paths": {
+        "/models/health": {
+          "get": {
+            "summary": "Models Health",
+            "operationId": "models_health_models_health_get",
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/core/status": {
+          "get": {
+            "summary": "Core Status",
+            "operationId": "core_status_core_status_get",
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/process": {
+          "post": {
+            "summary": "Process Endpoint",
+            "operationId": "process_endpoint_process_post",
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": true,
+                    "type": "object",
+                    "title": "Payload"
+                  }
+                }
+              },
+              "required": true
+            },
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              },
+              "422": {
+                "description": "Validation Error",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/process/sse": {
+          "post": {
+            "summary": "Process Sse",
+            "operationId": "process_sse_process_sse_post",
+            "requestBody": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "additionalProperties": true,
+                    "type": "object",
+                    "title": "Payload"
+                  }
+                }
+              },
+              "required": true
+            },
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              },
+              "422": {
+                "description": "Validation Error",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/memory/recent": {
+          "get": {
+            "summary": "Memory Recent",
+            "operationId": "memory_recent_memory_recent_get",
+            "parameters": [
+              {
+                "name": "n",
+                "in": "query",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "default": 20,
+                  "title": "N"
+                }
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              },
+              "422": {
+                "description": "Validation Error",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/memory/search": {
+          "get": {
+            "summary": "Memory Search",
+            "operationId": "memory_search_memory_search_get",
+            "parameters": [
+              {
+                "name": "q",
+                "in": "query",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "title": "Q"
+                }
+              },
+              {
+                "name": "k",
+                "in": "query",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "default": 5,
+                  "title": "K"
+                }
+              }
+            ],
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              },
+              "422": {
+                "description": "Validation Error",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/memory/reindex": {
+          "post": {
+            "summary": "Memory Reindex",
+            "operationId": "memory_reindex_memory_reindex_post",
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/memory/integrity": {
+          "get": {
+            "summary": "Memory Integrity",
+            "operationId": "memory_integrity_memory_integrity_get",
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "/metrics": {
+          "get": {
+            "summary": "Metrics",
+            "operationId": "metrics_metrics_get",
+            "responses": {
+              "200": {
+                "description": "Successful Response",
+                "content": {
+                  "application/json": {
+                    "schema": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "components": {
+        "schemas": {
+          "HTTPValidationError": {
+            "properties": {
+              "detail": {
+                "items": {
+                  "$ref": "#/components/schemas/ValidationError"
+                },
+                "type": "array",
+                "title": "Detail"
+              }
+            },
+            "type": "object",
+            "title": "HTTPValidationError"
+          },
+          "ValidationError": {
+            "properties": {
+              "loc": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "array",
+                "title": "Location"
+              },
+              "msg": {
+                "type": "string",
+                "title": "Message"
+              },
+              "type": {
+                "type": "string",
+                "title": "Error Type"
+              }
+            },
+            "type": "object",
+            "required": [
+              "loc",
+              "msg",
+              "type"
+            ],
+            "title": "ValidationError"
+          }
+        }
+      }
+    },
+    "endpoints": [
+      "GET /core/status",
+      "GET /memory/integrity",
+      "GET /memory/recent",
+      "GET /memory/search",
+      "GET /metrics",
+      "GET /models/health",
+      "POST /memory/reindex",
+      "POST /process",
+      "POST /process/sse"
+    ],
+    "has_sse": true,
+    "metrics": true,
+    "auth_hints": []
+  },
+  "sqlite": {
+    "path": "/root/nomis_project/memory/retrieval.sqlite",
+    "ok": true,
+    "tables": [
+      "entries",
+      "entries_fts",
+      "entries_fts_config",
+      "entries_fts_content",
+      "entries_fts_data",
+      "entries_fts_docsize",
+      "entries_fts_idx",
+      "idempotency_cache",
+      "sqlite_sequence"
+    ],
+    "virtual_tables": [
+      "entries_fts"
+    ],
+    "triggers": [],
+    "has_fts5": true,
+    "has_entries": true,
+    "has_bm25": false,
+    "counts": {
+      "entries": 121
+    },
+    "schema_sql": "CREATE TABLE sqlite_sequence(name,seq);\n\nCREATE TABLE idempotency_cache (\n  request_id TEXT PRIMARY KEY,\n  route TEXT NOT NULL,\n  answer TEXT NOT NULL,\n  meta   TEXT,\n  ts     TEXT NOT NULL\n);\n\nCREATE TABLE \"entries\"(\n        id   TEXT PRIMARY KEY,\n        ts   TEXT,\n        role TEXT NOT NULL,\n        text TEXT NOT NULL,\n        meta TEXT\n    );\n\nCREATE VIRTUAL TABLE entries_fts USING fts5(text, role, meta, id UNINDEXED, ts UNINDEXED, tokenize='porter');\n\nCREATE TABLE 'entries_fts_data'(id INTEGER PRIMARY KEY, block BLOB);\n\nCREATE TABLE 'entries_fts_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID;\n\nCREATE TABLE 'entries_fts_content'(id INTEGER PRIMARY KEY, c0, c1, c2, c3, c4);\n\nCREATE TABLE 'entries_fts_docsize'(id INTEGER PRIMARY KEY, sz BLOB);\n\nCREATE TABLE 'entries_fts_config'(k PRIMARY KEY, v) WITHOUT ROWID;\n\n"
+  },
+  "jsonl": {
+    "path": "/root/nomis_project/storage/entries.jsonl",
+    "ok": true,
+    "head": [
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {},
+        "created_at": 1758293664
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758293664
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758293667
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758293667
+      },
+      {
+        "type": "note",
+        "content": "это пробная заметка из memory.append",
+        "metadata": {
+          "source": "smoke"
+        }
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {},
+        "created_at": 1758294218
+      },
+      {
+        "type": "assistant",
+        "content": "Я на связи. Сформулируй задачу.",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758294218
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758294533
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758294533
+      },
+      {
+        "type": "user",
+        "content": "Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758294757
+      },
+      {
+        "type": "assistant",
+        "content": "Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758294757
+      },
+      {
+        "type": "user",
+        "content": "Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758294948
+      },
+      {
+        "type": "assistant",
+        "content": "Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики. Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики. Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758294948
+      },
+      {
+        "type": "user",
+        "content": "Нужен pipeline и архитектурная схема с RAG и метриками.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758294948
+      },
+      {
+        "type": "assistant",
+        "content": "Я на связи. Сформулируй задачу или приведи пример, и я предложу конкретные шаги.",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758294948
+      },
+      {
+        "type": "user",
+        "content": "Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758295181
+      },
+      {
+        "type": "assistant",
+        "content": "Я на связи. Сформулируй задачу.",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758295181
+      },
+      {
+        "type": "user",
+        "content": "Нужен pipeline и архитектурная схема с RAG и метриками.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758295181
+      },
+      {
+        "type": "assistant",
+        "content": "Я на связи. Сформулируй задачу.",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758295181
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311090
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758311090
+      },
+      {
+        "type": "user",
+        "content": "Собери план архитектуры пайплайна с RAG и метриками, шаги и риски.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311090
+      },
+      {
+        "type": "assistant",
+        "content": "План: Собери план архитектуры пайплайна с RAG и метриками, шаги и риски.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758311090
+      },
+      {
+        "type": "user",
+        "content": "Набросай дорожную карту RAG-пайплайна: этапы, риски, метрики.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311453
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Набросай дорожную карту RAG-пайплайна: этапы, риски, метрики.\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): Набросай дорожную карту RAG-пайплайна: этапы, риски, метрики.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy",
+          "stream": true
+        },
+        "created_at": 1758311453
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "user",
+        "content": "Опиши архитектуру пайплайна с RAG и метриками для Nomis.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Опиши архитектуру пайплайна с RAG и метриками для Nomis.\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): Опиши архитектуру пайплайна с RAG и метриками для Nomis.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "user",
+        "content": "Сгенерируй план внедрения с этапами и рисками.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Сгенерируй план внедрения с этапами и рисками.\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): Сгенерируй план внедрения с этапами и рисками.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy",
+          "stream": true
+        },
+        "created_at": 1758311485
+      },
+      {
+        "type": "user",
+        "content": "Опиши архитектуру пайплайна с RAG и метриками для Nomis.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311692
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Опиши архитектуру пайплайна с RAG и метриками для Nomis.\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): - Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память. - RAG-контекст (кратко): Опиши архитектуру пайплайна с RAG и метриками для Nomis. - Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения. - Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate. - Риски: э\nОпиши архитектуру пайплайна с RAG и метриками для Nomis. - Цель: Опиши архитектуру пайплайна с RAG и метриками для Nomis.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758311692
+      },
+      {
+        "type": "note",
+        "content": "RAG у Nomis: память = jsonl+sqlite+FAISS; контекст до 800 символов.",
+        "metadata": {
+          "src": "doc"
+        },
+        "created_at": 1758311707
+      },
+      {
+        "type": "note",
+        "content": "Метрики: latency_fast/heavy, recall@k>=0.8, persona_match>=0.9.",
+        "metadata": {
+          "src": "doc"
+        },
+        "created_at": 1758311707
+      },
+      {
+        "type": "user",
+        "content": "Какая у нас RAG-архитектура и ключевые метрики?",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311707
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Какая у нас RAG-архитектура и ключевые метрики?\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): Какая у нас RAG-архитектура и ключевые метрики?\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758311707
+      },
+      {
+        "type": "user",
+        "content": "Сгенерируй поэтапный план внедрения с рисками.",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758311715
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Сгенерируй поэтапный план внедрения с рисками.\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): Сгенерируй поэтапный план внедрения с рисками.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy",
+          "stream": true
+        },
+        "created_at": 1758311715
+      },
+      {
+        "type": "note",
+        "content": "RAG у Nomis: память=jsonl+sqlite+FAISS; контекст до 800 символов.",
+        "metadata": {
+          "src": "doc"
+        }
+      },
+      {
+        "type": "note",
+        "content": "Метрики: latency_fast/heavy, recall@k>=0.8, persona_match>=0.9.",
+        "metadata": {
+          "src": "doc"
+        }
+      },
+      {
+        "type": "user",
+        "content": "Какая у нас RAG архитектура и ключевые метрики?",
+        "metadata": {
+          "source": "web"
+        },
+        "created_at": 1758349604
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: Какая у нас RAG архитектура и ключевые метрики?\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- RAG-контекст (кратко): - Риски: эхо-ответ, перегруз\nСобери план следующего шага: архитектура пайплайна, RAG-контекст и метрики. - Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память. - Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения. Собери план следующего шага: архитектура пайплайна, RAG-контекст и метрики. - RAG-контекст (кратко): Какая у нас RAG-архитектура и ключевые метрики? - Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758349604
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {},
+        "created_at": 1758578324
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758578324
+      },
+      {
+        "type": "user",
+        "content": "расскажи архитектуру",
+        "metadata": {},
+        "created_at": 1758578325
+      },
+      {
+        "type": "assistant",
+        "content": "- Цель: расскажи архитектуру\n- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.\n- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.\n- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.\n- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.\n- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+        "metadata": {
+          "route": "heavy"
+        },
+        "created_at": 1758578325
+      },
+      {
+        "type": "user",
+        "content": "ping",
+        "metadata": {},
+        "created_at": 1758608989
+      },
+      {
+        "type": "assistant",
+        "content": "На связи ✓ Что делаем в первую очередь?",
+        "metadata": {
+          "route": "fast"
+        },
+        "created_at": 1758608989
+      },
+      {
+        "type": "user",
+        "content": "Расскажи архитектуру пайплайна Nomis и метрики",
+        "metadata": {},
+        "created_at": 1758608989
+      }
+    ],
+    "roles": {},
+    "has_session_id": false
+  },
+  "config": {
+    "service_config": {
+      "service": {
+        "llm_url": "http://127.0.0.1:8010/v1",
+        "model_name": "nomis"
+      }
+    },
+    "thresholds": {
+      "fast_path_max_chars": 40,
+      "force_heavy_min_len": 120,
+      "force_heavy": false,
+      "heavy_keywords": [
+        "план",
+        "архитектур",
+        "пайплайн",
+        "pipeline",
+        "RAG",
+        "метрик",
+        "SLO",
+        "SLA",
+        "диаграм",
+        "throughput",
+        "latency"
+      ],
+      "search_top_k": 5,
+      "max_context_items": 3,
+      "rag_context_chars": 1200,
+      "max_hit_chars": 300
+    },
+    "env": {
+      "LLM_URL": null,
+      "NOMIS_MODEL": null,
+      "NOMIS_PORT": null
+    }
+  },
+  "ui": {
+    "js_paths": [
+      "/root/nomis_project/web/assets/chat.js"
+    ],
+    "css_paths": [
+      "/root/nomis_project/web/assets/chat.css"
+    ],
+    "uses_sse": true,
+    "sample_fetch_body": null
+  },
+  "llm": {
+    "url": "http://127.0.0.1:8010/v1",
+    "reachable": true,
+    "models": [
+      "nomis"
+    ]
+  },
+  "notes": [
+    "entries.jsonl: нет session_id — определитесь с политикой сессий"
+  ]
+}

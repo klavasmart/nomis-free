@@ -1,0 +1,72 @@
+from fastapi import FastAPI, APIRouter
+app = FastAPI()
+
+from fastapi import APIRouter, FastAPI
+import requests
+import yaml
+import pathlib
+health_router = APIRouter()
+
+# Webhook Adapter stub
+## autogen: safe lazy import for schedule_response
+def _import_schedule_response():
+    try:
+        from core.response_scheduler import schedule_response as _sr
+        return _sr
+    except Exception as e:
+        def _stub(*args, **kwargs):
+            return {"status":"skipped","error":str(e)}
+        return _stub
+schedule_response = _import_schedule_response()
+RESULT_FILE = "results/adapter_webhook_result.txt"
+
+def handle_webhook(payload):
+    schedule_response(str(payload))
+    msg = "Webhook stub executed"
+    print(msg)
+    with open(RESULT_FILE, "w") as f:
+        f.write(msg)
+
+if __name__ == "__main__":
+    handle_webhook({"event":"test"})
+
+
+# ---- LLM health helpers (autogen) -------------------------------------------
+def _load_llm_cfg():
+    import os, yaml, pathlib
+    base = os.getenv("LLM_BASE")
+    model = os.getenv("NOMIS_MODEL")
+    if not base or not model:
+        cfg_path = pathlib.Path(__file__).resolve().parents[1] / "service_config.yaml"
+        if cfg_path.exists():
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = yaml.safe_load(f)
+            base = base or cfg.get("service", {}).get("llm_url")
+            model = model or cfg.get("service", {}).get("model_name")
+    return (base or "http://127.0.0.1:8010/v1"), (model or "nomis")
+
+def llm_quick_ping(timeout=15):
+    import requests
+    base, model = _load_llm_cfg()
+    url = f"{base.rstrip('/')}/chat/completions"
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": "ping"}],
+        "max_tokens": 1,
+        "temperature": 0,
+        "stream": False,
+        "stop": ["</s>", "\\n\\n", "<|im_end|>"]
+    }
+    r = requests.post(url, json=payload, timeout=timeout)
+    r.raise_for_status()
+    return True
+
+@health_router.get("/models/health")
+def models_health():
+    try:
+        llm_quick_ping(timeout=15)
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+app.include_router(health_router)

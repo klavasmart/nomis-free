@@ -1,48 +1,25 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
-cd "$(dirname "$0")/.."
+set -euo pipefail
+BASE=${BASE:-http://127.0.0.1:8090}
 
-T="sidprobe-$(date +%s)"
+SID_A="sid_$(uuidgen 2>/dev/null | tr -d '-' || cat /proc/sys/kernel/random/uuid | tr -d '-')"
+SID_B="sid_$(uuidgen 2>/dev/null | tr -d '-' || cat /proc/sys/kernel/random/uuid | tr -d '-')"
 
-post() {
-  curl -s -XPOST http://127.0.0.1:8090/process \
-    -H 'Content-Type: application/json' \
-    -d "$1"
-}
+echo "[A] seed A"
+curl -fsS -X POST "$BASE/process" -H 'Content-Type: application/json' \
+  -d "{\"text\":\"hello A\",\"session_id\":\"$SID_A\"}" >/dev/null
+curl -fsS -X POST "$BASE/process" -H 'Content-Type: application/json' \
+  -d "{\"text\":\"sidprobe\",\"session_id\":\"$SID_A\"}" >/dev/null
 
-gethits() {
-  # $1 = SID (или пусто), $2 = k
-  curl -s -G http://127.0.0.1:8090/memory/search \
-    --data-urlencode "q=$T" \
-    --data "k=${2:-50}" \
-    ${1:+--data "sid=$1"}
-}
+echo "[B] seed B"
+curl -fsS -X POST "$BASE/process" -H 'Content-Type: application/json' \
+  -d "{\"text\":\"hello B\",\"session_id\":\"$SID_B\"}" >/dev/null
 
-# A
-SID_A=$(post "{\"text\":\"$T hello from A\"}" | jq -r '.session_id')
-post "{\"text\":\"$T second A\",\"session_id\":\"$SID_A\"}" >/dev/null
-# B
-SID_B=$(post "{\"text\":\"$T hello from B\"}" | jq -r '.session_id')
-post "{\"text\":\"$T second B\",\"session_id\":\"$SID_B\"}" >/dev/null
+echo "[check] search with sid=A"
+CNT_A=$(curl -fsS -G "$BASE/memory/search" --data-urlencode 'q=sidprobe' --data 'k=10' --data "sid=$SID_A" | jq '.hits|length')
 
-echo "SIDA=$SID_A"
-echo "SIDB=$SID_B"
+echo "[check] search with sid=B"
+CNT_B=$(curl -fsS -G "$BASE/memory/search" --data-urlencode 'q=sidprobe' --data 'k=10' --data "sid=$SID_B" | jq '.hits|length')
 
-fmt='[.ts, .role, (.meta.session_id // "-"), .text] | @tsv'
-
-echo "-- unfiltered --"
-gethits "" 50 | jq -r '.hits.hits // .hits | .[] | '"$fmt"
-
-echo "-- filtered A --"
-gethits "$SID_A" 50 | tee /tmp/hitsA.json | jq -r '.hits.hits // .hits | .[] | '"$fmt"
-jq -e --arg sid "$SID_A" '([.hits.hits // .hits | .[] | select((.meta.session_id // "") != $sid)] | length) == 0' /tmp/hitsA.json >/dev/null \
-  && echo "[OK] all hits A have sid=$SID_A"
-
-echo "-- filtered B --"
-gethits "$SID_B" 50 | tee /tmp/hitsB.json | jq -r '.hits.hits // .hits | .[] | '"$fmt"
-jq -e --arg sid "$SID_B" '([.hits.hits // .hits | .[] | select((.meta.session_id // "") != $sid)] | length) == 0' /tmp/hitsB.json >/dev/null \
-  && echo "[OK] all hits B have sid=$SID_B"
-
-# Показать последние записи в raw-журнале на всякий
-echo "-- tail entries.jsonl --"
-tail -n 8 storage/entries.jsonl | jq -r '"\(.ts)\t\(.role)\t\(.meta.session_id // "-")\t\(.text)"'
+echo "hits(A)=$CNT_A  hits(B)=$CNT_B"
+[[ "$CNT_A" -ge 1 && "$CNT_B" -eq 0 ]] && echo "[OK]" || { echo "[FAIL]"; exit 1; }

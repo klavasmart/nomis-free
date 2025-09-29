@@ -1,36 +1,70 @@
 #!/usr/bin/env python3
+import json
+
 import click
-from core import memory_maintainer as mem
+
+from core.memory_maintainer import MemoryMaintainer
+from core.memory_proxy import MemoryProxy
+
+memory = MemoryMaintainer()
+proxy = MemoryProxy()
+
 
 @click.group()
-def cli():
+def cli() -> None:
+    """Utility helpers for interacting with Nomis memory."""
     pass
+
 
 @cli.command()
 @click.argument("text")
-def add(text):
-    mem.init_db()
-    entry_id = mem.add_entry(text, auto_reindex=True)
-    click.echo(f"Added entry #{entry_id}")
+@click.option("--source", default="cli", help="Metadata source tag.")
+def add(text: str, source: str) -> None:
+    payload = memory.add_entry(type="note", content=text, metadata={"source": source})
+    click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+
 
 @cli.command()
 @click.argument("query")
-def search(query):
-    results = mem.search_text(query)
-    for r in results:
-        click.echo(f"[{r['id']}] {r['created_at']} :: {r['text']}")
+@click.option("--k", default=4, show_default=True, help="Top-k hits")
+def search(query: str, k: int) -> None:
+    hits = memory.search(query, top_k=max(1, k))
+    if not hits:
+        click.echo("⚠️  Nothing found")
+        return
+    for idx, hit in enumerate(hits, 1):
+        meta = hit.get("meta") or {}
+        text = (hit.get("text") or "").replace("\n", " ").strip()
+        click.echo(f"{idx:>2}. {text[:180]}" + ("…" if len(text) > 180 else ""))
+        if meta:
+            click.echo(f"    meta: {json.dumps(meta, ensure_ascii=False)}")
+
 
 @cli.command()
 @click.argument("query")
-def semantic(query):
-    results = mem.semantic_search(query)
-    for r in results:
-        click.echo(f"[{r['id']}] {r['created_at']} :: {r['text']}")
+@click.option("--k", default=5, show_default=True, help="Top-k semantic hits")
+def semantic(query: str, k: int) -> None:
+    if not proxy.has_embeddings():
+        click.echo("⚠️  Embedding backend is not available; falling back to text search")
+        results = proxy.simple_retrieval(query, topk=k)
+    else:
+        results = proxy.retrieval_by_vector(query, topk=k)
+        if not results:
+            results = proxy.simple_retrieval(query, topk=k)
+    if not results:
+        click.echo("⚠️  Nothing found")
+        return
+    for idx, hit in enumerate(results, 1):
+        snippet = (hit.get("snippet") or "").replace("\n", " ").strip()
+        click.echo(f"{idx:>2}. {snippet[:200]}" + ("…" if len(snippet) > 200 else ""))
+
 
 @cli.command()
-def reindex():
-    count = mem.build_faiss_index()
-    click.echo(f"Reindexed {count} entries")
+@click.option("--force", is_flag=True, help="Rebuild embeddings even if index exists")
+def reindex(force: bool) -> None:
+    res = proxy.build_index(force_rebuild=force)
+    click.echo(json.dumps(res, ensure_ascii=False, indent=2))
+
 
 if __name__ == "__main__":
     cli()

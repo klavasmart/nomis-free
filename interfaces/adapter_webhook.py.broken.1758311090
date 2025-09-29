@@ -1,0 +1,52 @@
+from fastapi import FastAPI
+import os
+import requests
+
+app = FastAPI()
+
+# --- LLM quick ping ---
+BASE = os.getenv("LLM_BASE", "http://127.0.0.1:8010/v1")
+MODEL = os.getenv("NOMIS_MODEL", "nomis")
+
+def llm_quick_ping(timeout: int = 15) -> None:
+    r = requests.post(
+        f"{BASE}/chat/completions",
+        json={
+            "model": MODEL,
+            "messages": [{"role": "user", "content": "ping"}],
+            "max_tokens": 1,
+            "temperature": 0,
+        },
+        timeout=timeout,
+    )
+    r.raise_for_status()
+
+# --- необязательный webhook-стаб, чтобы ничего не сломать вокруг ---
+def _import_schedule_response():
+    try:
+        from core.response_scheduler import schedule_response as _sr
+        return _sr
+    except Exception as e:
+        def _stub(*args, **kwargs):
+            return {"status": "skipped", "error": str(e)}
+        return _stub
+
+schedule_response = _import_schedule_response()
+RESULT_FILE = "results/adapter_webhook_result.txt"
+
+def handle_webhook(payload):
+    schedule_response(str(payload))
+    msg = "Webhook stub executed"
+    print(msg)
+    os.makedirs("results", exist_ok=True)
+    with open(RESULT_FILE, "w") as f:
+        f.write(msg)
+
+# --- health на самом app ---
+@app.get("/models/health")
+def models_health():
+    try:
+        llm_quick_ping(timeout=10)
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
