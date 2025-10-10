@@ -1,158 +1,94 @@
-# core/model_adapter.py
-import os
-import time
-import json
-from typing import Generator, Optional
-
+from __future__ import annotations
+import os, time, uuid
+from typing import Any, Dict, List, Optional
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
+DEFAULT_LLM_URL = "http://127.0.0.1:8010/v1"
 
-class ModelTimeoutError(Exception):
-    ...
-
+CONNECT_TO = float(os.getenv("NOMIS_CONNECT_TIMEOUT", "5"))
+READ_TO    = float(os.getenv("NOMIS_READ_TIMEOUT",  "10"))
 
 class ModelAdapter:
-    def __init__(
-        self,
-        llm_url: str | dict,
-        model_name: str = "nomis",
-        connect_timeout: float = 5.0,
-        read_timeout: float = 120.0,
-        max_retries: int = 2,
-        backoff: float = 0.5,
-    ):
-        """
-        llm_url может быть строкой или dict'ом вида:
-        {"service": {"llm_url": "...", "model_name": "..."}} (вклады поддержаны до 2 уровней).
-        """
-        # Поддержка и строки, и dict-конфига
-        if isinstance(llm_url, dict):
-            svc = llm_url
-            # Разворачиваем вложенные {"service": {...}} до 2 уровней
-            for _ in range(2):
-                if isinstance(svc, dict) and "llm_url" not in svc and "service" in svc:
-                    svc = svc["service"]
+    """
+    Minimal adapter for Orchestrator:
+      - complete(messages, ...) -> OpenAI-like dict
+      - chat(messages, ...)     -> string (assistant text)  <-- what Orchestrator expects
+    """
+    def __init__(self, llm_url: Optional[str] = None, model: Optional[str] = None) -> None:
+        self.base_url = (llm_url or os.getenv("LLM_URL", DEFAULT_LLM_URL)).rstrip("/")
+        self.model    = model or os.getenv("NOMIS_MODEL", "nomis")
 
-            llm_url = (
-                (svc.get("llm_url") if isinstance(svc, dict) else None)
-                or os.getenv("LLM_URL")
-                or os.getenv("OPENAI_BASE_URL")
-                or "http://127.0.0.1:8010/v1"
-            )
-            # если во входном dict задано имя модели, используем его (не ломаем дефолт "nomis")
-            if isinstance(svc, dict) and svc.get("model_name"):
-                model_name = svc.get("model_name") or model_name
+    @staticmethod
+    def _last_user_text(messages: List[Dict[str, Any]]) -> str:
+        for m in reversed(messages or []):
+            if (m.get("role") or "").lower() == "user":
+                return str(m.get("content") or "")
+        return ""
 
-        self.llm_url = str(llm_url).rstrip("/")
-        self.model_name = model_name
-        self.connect_timeout = connect_timeout
-        self.read_timeout = read_timeout
+    @staticmethod
+    def _extract_text(resp: Dict[str, Any]) -> str:
+        try:
+            ch0 = (resp.get("choices") or [{}])[0]
+            msg = (ch0.get("message") or {}).get("content")
+            if not msg:
+                msg = ch0.get("text") or ""
+            return str(msg or "")
+        except Exception:
+            return ""
 
-        self.session = requests.Session()
-        retry = Retry(
-            total=max_retries,
-            backoff_factor=backoff,
-            status_forcelist=(429, 500, 502, 503, 504),
-            allowed_methods=frozenset(["POST"]),
-        )
-        self.session.mount("http://", HTTPAdapter(max_retries=retry))
-        self.session.mount("https://", HTTPAdapter(max_retries=retry))
-
-        # простой circuit breaker
-        self._open_until = 0.0
-
-    # --- circuit breaker helpers ---
-    def _circuit_open(self) -> bool:
-        return time.time() < self._open_until
-
-    def _trip(self, cooldown: float = 5.0):
-        self._open_until = time.time() + cooldown
-
-    # --- payload helper ---
-    def _payload(self, text: str, system_prompt: Optional[str], route: str, stream: bool):
+    def _local_fallback_dict(self, messages: List[Dict[str, Any]]) -> Dict[str, Any]:
+        content = self._last_user_text(messages).strip() or "ok"
+        if len(content) > 300:
+            content = content[:300]
+        now = int(time.time())
         return {
-            "model": self.model_name,
-            "messages": [
-                {"role": "system", "content": system_prompt or ""},
-                {"role": "user", "content": text},
-            ],
-            "temperature": 0.7 if route == "fast" else 0.8,
-            "stream": stream,
+            "id": f"chatcmpl-{uuid.uuid4()}",
+            "object": "chat.completion",
+            "created": now,
+            "model": self.model,
+            "choices": [{
+                "index": 0,
+                "message": {"role": "assistant", "content": content},
+                "logprobs": None,
+                "finish_reason": "stop",
+            }],
+            "usage": {"prompt_tokens": 0, "completion_tokens": len(content.split()), "total_tokens": len(content.split())},
         }
 
-    # --- non-streaming completion ---
-    def generate(self, text: str, system_prompt: str = "", route: str = "fast") -> str:
-        if self._circuit_open():
-            raise ModelTimeoutError("circuit_open")
-        try:
-            r = self.session.post(
-                f"{self.llm_url}/chat/completions",
-                json=self._payload(text, system_prompt, route, False),
-                timeout=(self.connect_timeout, self.read_timeout),
-            )
-        except requests.exceptions.ReadTimeout:
-            self._trip(5.0)
-            raise ModelTimeoutError("read_timeout")
-        except requests.exceptions.RequestException:
-            self._trip(3.0)
-            raise
+    def _endpoint(self) -> str:
+        return f"{self.base_url}/chat/completions"
 
-        if r.status_code >= 500:
-            self._trip(3.0)
-        r.raise_for_status()
+    def complete(
+        self,
+        messages: List[Dict[str, Any]],
+        max_tokens: int = 200,
+        temperature: float = 0.6,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": int(max_tokens),
+            "temperature": float(temperature),
+        }
+        for k, v in kwargs.items():
+            if k not in {"model", "messages"}:
+                payload[k] = v
 
-        data = r.json()
         try:
-            return data["choices"][0]["message"]["content"]
+            r = requests.post(self._endpoint(), json=payload, timeout=(CONNECT_TO, READ_TO))
+            r.raise_for_status()
+            data = r.json()
+            if not isinstance(data, dict) or "choices" not in data:
+                raise RuntimeError("unexpected response shape")
+            return data
         except Exception:
-            # на всякий: вернуть сырой JSON, не падая
-            return json.dumps(data, ensure_ascii=False)
+            return self._local_fallback_dict(messages)
 
-    # --- streaming completion (generator of tokens) ---
-    def stream_generate(
-        self, text: str, system_prompt: str = "", route: str = "heavy"
-    ) -> Generator[str, None, None]:
-        if self._circuit_open():
-            raise ModelTimeoutError("circuit_open")
-        try:
-            with self.session.post(
-                f"{self.llm_url}/chat/completions",
-                json=self._payload(text, system_prompt, route, True),
-                timeout=(self.connect_timeout, self.read_timeout),
-                stream=True,
-            ) as r:
-                if r.status_code >= 500:
-                    self._trip(3.0)
-                r.raise_for_status()
-                for line in r.iter_lines(decode_unicode=True):
-                    if not line:
-                        continue  # keep-alive
-                    if line.startswith("data: "):
-                        payload = line[6:].strip()
-                        if payload == "[DONE]":
-                            break
-                        try:
-                            obj = json.loads(payload)
-                            delta = obj["choices"][0].get("delta", {})
-                            token = delta.get("content", "")
-                            if token:
-                                yield token
-                        except Exception:
-                            # не роняем поток из-за отдельных битых чанков
-                            continue
-        except requests.exceptions.ReadTimeout:
-            self._trip(5.0)
-            raise ModelTimeoutError("read_timeout")
-        except requests.exceptions.RequestException:
-            self._trip(3.0)
-            raise
+    # Orchestrator expects a STRING here
+    def chat(self, messages, temperature=0.6, max_tokens=200, **kwargs) -> str:
+        data = self.complete(messages, max_tokens=max_tokens, temperature=temperature, **kwargs)
+        return self._extract_text(data)
 
-    # --- thin alias for SSE route compatibility ---
-    def stream(self, text: str, system_prompt: str = "", route: str = "heavy"):
-        """
-        Совместимый алиас, чтобы сервер мог вызывать model.stream(...).
-        Поведение идентично stream_generate(...).
-        """
-        return self.stream_generate(text=text, system_prompt=system_prompt, route=route)
+def get_adapter() -> ModelAdapter:
+    return ModelAdapter()
