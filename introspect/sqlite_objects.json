@@ -1,0 +1,24 @@
+{
+  "tables": [
+    "entries",
+    "entries_fts",
+    "entries_fts_config",
+    "entries_fts_content",
+    "entries_fts_data",
+    "entries_fts_docsize",
+    "entries_fts_idx",
+    "idempotency_cache",
+    "sqlite_sequence"
+  ],
+  "virtual_tables": [
+    "entries_fts"
+  ],
+  "triggers": [],
+  "counts": {
+    "entries": 121
+  },
+  "flags": {
+    "has_fts5": true,
+    "has_bm25_in_schema": false
+  }
+}

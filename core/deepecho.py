@@ -1,45 +1,40 @@
-# /root/nomis_project/core/deepecho.py — продвинутый шаблон модуля Nomis (core)
+from __future__ import annotations
+from typing import Dict, List
 
-class Deepecho:
-    def __init__(self):
-        print("Инициализация Deepecho (core)")
-
-    # --------------------------
-    # Общие функции для всех модулей
-    # --------------------------
-    def load_memory(self):
-        print("Загрузка памяти... (SQLite + FAISS)")
-        # TODO: подключение к memory/retrieval.sqlite
-
-    def query_memory(self, query):
-        print(f"Поиск по памяти: {query}")
-        # TODO: возврат релевантных записей
-        return []
-
-    def interact_llm(self, prompt):
-        print(f"Генерация ответа LLM на: {prompt}")
-        # TODO: llama.cpp / PEFT вызов
-        return "LLM ответ"
-
-
-if __name__ == "__main__":
-    module = Deepecho()
-    module.load_memory()
-    print(module.interact_llm("Привет, Nomis"))
-
-
-# --- Nomis memory integration: appended helper (non-invasive) ---
-def generate_response_with_memory_wrapper(prompt, user_query=None, *args, **kwargs):
-    """Helper that routes through core.response_scheduler.generate_response_with_memory if available.
-    Non-invasive: does not replace existing functions, only provides a helper callable.
+def build_system_prompt(persona: Dict, detail: str = "auto") -> str:
     """
-    try:
-        from core.response_scheduler import generate_response_with_memory
-        return generate_response_with_memory(prompt, user_query or "", *args, **kwargs)
-    except Exception:
-        # fallback: try to call an existing generate_response if defined
-        try:
-            return generate_response(prompt, user_query, *args, **kwargs)
-        except Exception:
-            return {"error":"no generator available in module"}
-# --- end Nomis memory integration ---
+    Собирает system-prompt на основе персоны.
+    detail: "auto"|"high" — сейчас влияет лишь на формулировку строгости.
+    """
+    name  = (persona or {}).get("name") or (persona or {}).get("title") or "Nomis"
+    style = (persona or {}).get("style") or {}
+    tone  = style.get("tone") or "дружелюбный и понятный"
+    guard = style.get("guardrails") or "не выдумывай факты; если не уверен — спроси уточнение"
+    strict = "Строго следуй фактам и используй контекст только по делу." if detail == "high" else "Следуй фактам и используй контекст аккуратно."
+    return (
+        f"Ты — ассистент {name}. Тон: {tone}. Правила: {guard}. "
+        f"{strict} Не цитируй вопрос пользователя дословно и не повторяй его текст."
+    )
+
+def compose_messages(user_query: str, *, system_prompt: str, context_lines: List[str]) -> List[Dict[str, str]]:
+    """
+    Возвращает список сообщений для Chat Completions:
+      - один system с кратким блоком CONTEXT,
+      - один user с исходным запросом.
+    """
+    ctx = ""
+    if context_lines:
+        # ограничим контекст ~800-1000 символами, чтобы не распухал prompt
+        joined = "\n".join(x.strip() for x in context_lines if x and x.strip())
+        ctx = joined[:1000]
+        if len(joined) > 1000:
+            ctx += "\n…"
+
+    sys_text = system_prompt
+    if ctx:
+        sys_text += "\n\n[CONTEXT]\n" + ctx
+
+    return [
+        {"role": "system", "content": sys_text},
+        {"role": "user",   "content": (user_query or "").strip()},
+    ]

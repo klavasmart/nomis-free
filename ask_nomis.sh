@@ -1,23 +1,21 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
+PROMPT="${1:-}"
+[ -z "$PROMPT" ] && { echo "usage: $0 \"ваш вопрос\""; exit 1; }
 
-QUESTION="$1"
+BASE="${LLM_URL:-http://127.0.0.1:8010/v1}"
+MODEL="${NOMIS_MODEL:-nomis}"
+BASE="$(bash -lc 'f(){ b="${1%/}"; [[ "$b" == *"/v1" ]] || b="$b/v1"; printf "%s" "$b"; }; f '"$BASE"'' )"
 
-# Получаем последние 5 записей памяти
-MEMORY=$(curl -s "http://127.0.0.1:8001/memory?limit=5" | jq -r '.results[].text' | tr '\n' ' ')
-
-# Формируем JSON для LLM
-JSON=$(jq -n --arg prompt "Используй эти воспоминания: $MEMORY \n\n$QUESTION" \
-         --arg model "deepseek-llm-7b-base.Q4_K_M.gguf" \
-         '{model: $model, prompt: $prompt, max_tokens: 200}')
-
-# Отправляем запрос к LLM и получаем только чистый текст ответа
-RESPONSE=$(curl -s -X POST "http://127.0.0.1:9000/v1/completions" \
-     -H "Content-Type: application/json" \
-     -d "$JSON" | jq -r '.choices[0].text' | sed 's/\\n/\n/g' | sed '/^memory:/d' | sed '/^user:/d')
-
-# Показываем ответ
-echo -e "$RESPONSE"
-
-# Сохраняем ответ в память Nomis
-MEMORY_JSON=$(jq -n --arg title "Ответ Nomis" --arg text "$RESPONSE" '{title: $title, text: $text}')
-curl -s -X POST "http://127.0.0.1:8001/memory" -H "Content-Type: application/json" -d "$MEMORY_JSON" > /dev/null
+curl -sS -X POST "${BASE}/chat/completions" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg m "$MODEL" --arg p "$PROMPT" \
+        '{model:$m, messages:[{role:"user", content:$p}], max_tokens:256, temperature:0.3}')" \
+| python3 - <<'PY'
+import sys, json
+try:
+  r=json.load(sys.stdin)
+  print(r["choices"][0]["message"]["content"].strip())
+except Exception as e:
+  sys.stdout.write(sys.stdin.read() or f"[parse error] {e}\n")
+PY

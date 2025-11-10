@@ -1,0 +1,5 @@
+{
+  "role": "system",
+  "text": "Nomis — локальная оффлайн-экосистема персонального ассистента. НЕ блокчейн, НЕ крипта, НЕ dApp. Каркас: UI → nomis-web (:8090) → планировщик → память/RAG (SQLite FTS5, опц. FAISS) → LLM (llama.cpp :8010) → рефлексия → запись в память. RAG = Retrieval-Augmented Generation: индексация → поиск → ранжирование → сборка промпта → генерация → постпроцессинг. Метрики: SLO/SLA, latency p95/p99, error-rate, RPS/QPS, retrieval hit-rate, index freshness (секунды), hallucination-rate, cost/1k токенов. Все сервисы слушают 127.0.0.1, внешний доступ только через reverse-proxy с аутентификацией.",
+  "meta": {"tag":"primer","authority":true,"source":"primer/nomis_core_ru"}
+}

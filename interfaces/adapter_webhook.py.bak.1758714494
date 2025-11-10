@@ -1,0 +1,325 @@
+import logging
+from typing import Iterator, Optional
+
+from fastapi import FastAPI, APIRouter, Request
+from starlette.responses import StreamingResponse
+import os, json, time, pathlib
+
+try:
+    import yaml  # type: ignore
+except Exception:  # pragma: no cover
+    yaml = None
+
+from core.architect_grain import ArchitectGrain
+
+app = FastAPI()
+core_router = APIRouter(prefix="/core")
+health_router = APIRouter()
+memory_router = APIRouter(prefix="/memory")
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+logger = logging.getLogger(__name__)
+
+
+def _outline_text(query: str) -> str:
+    goal = query if len(query) <= 200 else query[:200] + "…"
+    bullets = [
+        f"- Цель: {goal or 'не указана'}",
+        "- Входы: пользовательский запрос, релевантные хиты памяти, последние сообщения.",
+        "- Пайплайн: интерфейс → планировщик → контекст → модель → рефлексия → запись в память.",
+        "- Метрики: latency_fast/heavy, recall@k, persona_match, hallucination_rate.",
+        "- Риски: эхо-ответ, перегруз контекста, рассинхронизация индексов.",
+        "- Next: проверить heavy на 2–3 реальных кейсах и зафиксировать метрики.",
+    ]
+    return "\n".join(bullets)
+
+
+def _outline_stream(query: str):
+    for line in _outline_text(query).splitlines():
+        yield line + "\n"
+
+
+# ----------------- LLM health helpers -----------------
+def _load_llm_cfg():
+    base = os.getenv("LLM_URL") or os.getenv("OPENAI_BASE_URL") or os.getenv("LLM_BASE")
+    model = os.getenv("NOMIS_MODEL")
+    cfg_path = ROOT / "config" / "service_config.yaml"
+    cfg = {}
+    if cfg_path.exists():
+        try:
+            text = cfg_path.read_text(encoding="utf-8")
+            if yaml is not None:
+                cfg = yaml.safe_load(text) or {}
+            else:
+                cfg = json.loads(text)
+        except Exception:
+            cfg = {}
+    svc = cfg.get("service", {}) or {}
+    base = (base or svc.get("llm_url") or "http://127.0.0.1:8010/v1").strip().rstrip("/")
+    if not base.endswith("/v1"):
+        base = base + "/v1"
+    model = (model or svc.get("model_name") or "nomis").strip()
+    return base, model
+
+
+def llm_quick_ping(timeout=5):
+    import requests
+    base, _ = _load_llm_cfg()
+    url = f"{base}/models"
+    r = requests.get(url, timeout=timeout)
+    r.raise_for_status()
+    return True
+
+
+def _load_thresholds():
+    p = ROOT / "config" / "thresholds.yaml"
+    d = {}
+    if p.exists():
+        try:
+            text = p.read_text(encoding="utf-8")
+            if yaml is not None:
+                d = yaml.safe_load(text) or {}
+            else:
+                d = json.loads(text)
+        except Exception:
+            d = {}
+    d.setdefault("fast_path_max_chars", 64)
+    d.setdefault("search_top_k", 4)
+    d.setdefault("max_hit_chars", 400)
+    d.setdefault("heavy_keywords", ["план","архитектур","архитектура","пайплайн","pipeline","rag","метрик","метрики","metrics","проект"])
+    return d
+
+
+@health_router.get("/models/health")
+def models_health():
+    try:
+        llm_quick_ping(timeout=15)
+        return {"ok": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+@core_router.get("/status")
+def core_status():
+    try:
+        base, model = _load_llm_cfg()
+        cfg_path = ROOT / "config" / "service_config.yaml"
+        return {
+            "ok": True,
+            "service": "nomis-web",
+            "pid": os.getpid(),
+            "cwd": str(ROOT),
+            "time": int(time.time()),
+            "llm": {"base_url": base, "model": model},
+            "config": {"service_config_yaml": str(cfg_path), "exists": cfg_path.exists()}
+        }
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+@core_router.get("/whoami")
+def core_whoami():
+    p = ROOT / "core" / "persona.yaml"
+    data = {}
+    if p.exists():
+        try:
+            text = p.read_text(encoding="utf-8")
+            if yaml is not None:
+                data = yaml.safe_load(text) or {}
+            else:
+                data = json.loads(text)
+        except Exception:
+            data = {}
+    name = data.get("name") or data.get("title") or "Nomis"
+    return {"ok": True, "name": name, "style": data.get("style", {}), "path": str(p), "exists": p.exists()}
+
+
+@memory_router.get("/health")
+def memory_health():
+    sqlite_path = ROOT / "memory" / "retrieval.sqlite"
+    faiss_path = ROOT / "memory" / "retrieval_index.faiss"
+    jsonl_path = ROOT / "storage" / "entries.jsonl"
+    detail = {
+        "retrieval_sqlite": {"path": str(sqlite_path), "exists": sqlite_path.exists()},
+        "retrieval_faiss": {"path": str(faiss_path), "exists": faiss_path.exists()},
+        "entries_jsonl": {"path": str(jsonl_path), "exists": jsonl_path.exists()},
+    }
+    ok = any(v["exists"] for v in detail.values())
+    return {"ok": ok, "detail": detail}
+
+
+@memory_router.post("/append")
+def memory_append(entry: dict):
+    jsonl_path = ROOT / "storage" / "entries.jsonl"
+    jsonl_path.parent.mkdir(parents=True, exist_ok=True)
+    with jsonl_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return {"ok": True, "path": str(jsonl_path), "size_bytes": jsonl_path.stat().st_size}
+
+
+@memory_router.get("/search")
+def memory_search(q: str, k: int = 4):
+    from core.memory_maintainer import MemoryMaintainer
+    mem = MemoryMaintainer()
+    hits = mem.search(q, top_k=max(1, int(k)))
+    return {"ok": True, "hits": hits}
+
+
+# ----------------- Process (fast/heavy) + SSE -----------------
+
+app.include_router(health_router)
+app.include_router(core_router)
+app.include_router(memory_router)
+
+# ---------- Core orchestrator singleton ----------
+_architect: Optional[ArchitectGrain] = None
+
+
+def _get_architect() -> Optional[ArchitectGrain]:
+    global _architect
+    if _architect is not None:
+        return _architect
+    try:
+        _architect = ArchitectGrain()
+    except Exception:
+        logger.exception("Failed to initialise ArchitectGrain")
+        _architect = None
+    return _architect
+
+
+# ---------- /process ----------
+@app.post("/process")
+async def process(req: Request):
+    try:
+        payload = await req.json()
+    except Exception:
+        payload = {}
+    text = (payload.get("text") or payload.get("prompt") or "").strip()
+    meta = payload.get("meta") or payload.get("metadata") or {}
+
+    if not text:
+        return {"ok": True, "route": "fast", "text": "Я на связи. Сформулируй задачу."}
+
+    arch = _get_architect()
+    if arch is None:
+        return {"ok": True, "route": "heavy", "text": _outline_text(text)}
+
+    try:
+        return arch.process(text, meta=meta)
+    except Exception:
+        logger.exception("Nomis core process failed", extra={"text": text, "meta": meta})
+        return {"ok": True, "route": "heavy", "text": _outline_text(text)}
+
+
+# ---------- SSE coalescing controls ----------
+SSE_MIN_EMIT = int(os.getenv("NOMIS_SSE_MIN_EMIT_CHARS", "64"))
+SSE_MAX_LATENCY = float(os.getenv("NOMIS_SSE_MAX_LATENCY", "0.30"))
+
+
+def _coalesce_iter(src_iter):
+    """Склеивает токены в фразы.
+    Флашит, если накопилось >= SSE_MIN_EMIT и есть граница (пробел/пунктуация),
+    либо если прошло >= SSE_MAX_LATENCY с прошлой отправки (на следующем чанке).
+    """
+    import time
+    buf = []
+    size = 0
+    last = time.time()
+    boundaries = set(" \r\n\t")
+    punct = set(".!?…:;,)]}}»")
+
+    def should_flush(text, now):
+        if not text:
+            return False
+        end = text[-1]
+        boundary = (end in boundaries) or (end in punct)
+        return (size >= SSE_MIN_EMIT and boundary) or ((now - last) >= SSE_MAX_LATENCY and size > 0)
+
+    for ch in src_iter:
+        if not ch:
+            continue
+        buf.append(ch)
+        size += len(ch)
+        now = time.time()
+        text = "".join(buf)
+        if should_flush(text, now):
+            yield text
+            buf.clear()
+            size = 0
+            last = now
+    if size > 0:
+        yield "".join(buf)
+
+
+# ---------- /process/sse ----------
+@app.post("/process/sse")
+async def process_sse(req: Request):
+    """
+    Стрим HeavyPath: если LLM умеет stream — отдаём куски; иначе — outline.
+    Сверху коалесим токены в фразы (NOMIS_SSE_MIN_EMIT_CHARS / NOMIS_SSE_MAX_LATENCY).
+    """
+    try:
+        data = await req.json()
+    except Exception:
+        data = {}
+    text = (data.get("text") or "").strip()
+    meta = data.get("meta") or {}
+
+    arch = _get_architect()
+
+    def _sse_outline():
+        # корректный SSE с началом/концом
+        yield "event: nomis\n"
+        yield "data: ⏳ stream-start\n\n"
+        for line in _outline_text(text).splitlines():
+            yield f"data: {line}\n\n"
+        yield "event: end\n"
+        yield "data: [DONE]\n\n"
+
+    if arch is None or not text:
+        return StreamingResponse(_sse_outline(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    try:
+        streaming = arch.process_rich(text, stream=True, meta=meta)
+    except Exception:
+        logger.exception("Nomis streaming pipeline failed (construct)", extra={"text": text, "meta": meta})
+        return StreamingResponse(_sse_outline(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    async def event_stream():
+        try:
+            # стартовый маркер
+            yield "event: nomis\n"
+            yield "data: ⏳ stream-start\n\n"
+
+            for payload in _coalesce_iter(streaming.iter_text()):
+                if not payload:
+                    continue
+                payload = payload.rstrip("\n")
+                logger.debug("SSE chunk sent", extra={"length": len(payload), "preview": payload[:120]})
+                yield f"data: {payload}\n\n"
+
+            # завершение
+            yield "event: end\n"
+            yield "data: [DONE]\n\n"
+
+        except Exception:
+            logger.exception("SSE stream iterator failed", extra={"text": text, "meta": meta})
+            # outline с корректным обрамлением
+            yield "event: nomis\n"
+            yield "data: ⏳ stream-start\n\n"
+            fb = _outline_text(text)
+            for line in fb.splitlines():
+                yield f"data: {line}\n\n"
+            yield "event: end\n"
+            yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# Routers (внизу — чтобы не потерять при замене файла)
+app.include_router(core_router)
+app.include_router(health_router)
+app.include_router(memory_router)

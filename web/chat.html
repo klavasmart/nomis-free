@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8">
+<title>Nomis chat</title>
+<style>body{font:14px/1.45 system-ui, sans-serif;max-width:860px;margin:24px auto;padding:0 12px}
+#log{white-space:pre-wrap;border:1px solid #ddd;padding:10px;border-radius:8px;min-height:160px}
+form{display:flex;gap:8px;margin:10px 0}input[type=text]{flex:1;padding:8px;border-radius:8px;border:1px solid #ccc}
+button{padding:8px 12px;border-radius:8px;border:1px solid #aaa;background:#f6f6f6;cursor:pointer}
+.small{opacity:.65;font-size:12px;margin:6px 0}
+</style>
+<h1>Nomis chat (SSE)</h1>
+<form id="f"><input id="q" type="text" placeholder="Введите запрос..." autofocus><button>Send</button></form>
+<div class="small">События:</div>
+<div id="log"></div>
+<script>
+const log = s => { const d=document.getElementById('log'); d.textContent+=s+"\n"; d.scrollTop=d.scrollHeight; };
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = document.getElementById('q').value.trim();
+  if(!text) return;
+  log("> " + text);
+  const resp = await fetch('/process/sse', {method:'POST', headers:{'Content-Type':'application/json','Accept':'text/event-stream'}, body:JSON.stringify({text})});
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder('utf-8');
+  while (true) {
+    const {value, done} = await reader.read(); if (done) break;
+    const chunk = dec.decode(value, {stream:true});
+    chunk.split("\n\n").forEach(b => {
+      if (!b.trim()) return;
+      const lines = b.split("\n");
+      const data = lines.find(x=>x.startsWith("data: "))?.slice(6) ?? "";
+      if (data==="[DONE]") { log("✓ DONE"); return; }
+      try {
+        const obj = JSON.parse(data);
+        if (obj.session_id) log("(sid) " + obj.session_id);
+        if (obj.token) log(obj.token);
+      } catch { log(data); }
+    });
+  }
+});
+</script>

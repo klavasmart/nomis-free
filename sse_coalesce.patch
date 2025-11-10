@@ -1,0 +1,152 @@
+*** interfaces/adapter_webhook.py.orig	2025-09-23
+--- interfaces/adapter_webhook.py	2025-09-23
+***************
+*** 162,212 ****
+  @app.post("/process/sse")
+  def process_sse(payload: dict = Body(...)):
+      """
+      Стрим HeavyPath: шлём мгновенно старт-событие, затем проксируем чанки модели.
+      """
+      text = (payload.get("text") or "").strip()
+      meta = payload.get("meta") or {}
+  
+      def _sse_fallback() -> Iterator[str]:
+          # Отдаём читаемый fallback построчно в SSE-формате
+          yield "event: nomis\n"
+          yield "data: ⛑ fallback\n\n"
+          for line in _outline_stream(text):
+              yield f"data: {line.rstrip()}\n\n"
+          yield "event: end\n"
+          yield "data: [DONE]\n\n"
+  
+      arch = _get_architect()
+      if arch is None:
+          return StreamingResponse(_sse_fallback(), headers={"Content-Type":"text/event-stream","Cache-Control":"no-cache","Connection":"keep-alive","X-Accel-Buffering":"no"})
+  
+      try:
+          streaming = arch.process_rich(text, stream=True, meta=meta)  # StreamingLLMResponse
+      except Exception:
+          logger.exception("Nomis streaming pipeline failed", extra={"text": text, "meta": meta})
+          return StreamingResponse(_sse_fallback(), headers={"Content-Type":"text/event-stream","Cache-Control":"no-cache","Connection":"keep-alive","X-Accel-Buffering":"no"})
+  
+      def event_stream():
+          yielded = False
+          # >>> МГНОВЕННЫЙ «кик» для клиента, чтобы заголовки и тело ушли сразу
+          yield "event: nomis\n"
+          yield "data: ⏳ stream-start\n\n"
+          try:
+              for chunk in streaming.iter_text():  # синхронный итератор из core/config.StreamingLLMResponse
+                  if not chunk:
+                      continue
+                  payload_line = str(chunk).rstrip("\n")
+                  yielded = True
+                  logger.debug("SSE chunk sent", extra={"len": len(payload_line), "preview": payload_line[:120]})
+                  yield f"data: {payload_line}\n\n"
+          except Exception:
+              logger.exception("SSE stream iterator failed", extra={"text": text, "meta": meta})
+              # падение — читаемый fallback
+              for line in _outline_stream(text):
+                  yield f"data: {line.rstrip()}\n\n"
+          finally:
+              yield "event: end\n"
+              yield "data: [DONE]\n\n"
+              if not yielded:
+                  logger.debug("SSE ended without model chunks", extra={"query_preview": text[:120]})
+  
+      headers = {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "Connection": "keep-alive",
+          "X-Accel-Buffering": "no",
+      }
+      return StreamingResponse(event_stream(), headers=headers)
+--- 162,236 ----
+  @app.post("/process/sse")
+  def process_sse(payload: dict = Body(...)):
+      """
+      Стрим HeavyPath: шлём мгновенно старт-событие, затем проксируем чанки модели.
++     Агрегируем мелкие дельты от LLM в слова/фразы, чтобы не спамить посимвольно.
+      """
+      text = (payload.get("text") or "").strip()
+      meta = payload.get("meta") or {}
+  
+      def _sse_fallback() -> Iterator[str]:
+          # Отдаём читаемый fallback построчно в SSE-формате
+          yield "event: nomis\n"
+          yield "data: ⛑ fallback\n\n"
+          for line in _outline_stream(text):
+              yield f"data: {line.rstrip()}\n\n"
+          yield "event: end\n"
+          yield "data: [DONE]\n\n"
+  
+      arch = _get_architect()
+      if arch is None:
+          return StreamingResponse(_sse_fallback(), headers={"Content-Type":"text/event-stream","Cache-Control":"no-cache","Connection":"keep-alive","X-Accel-Buffering":"no"})
+  
+      try:
+          streaming = arch.process_rich(text, stream=True, meta=meta)  # StreamingLLMResponse
+      except Exception:
+          logger.exception("Nomis streaming pipeline failed", extra={"text": text, "meta": meta})
+          return StreamingResponse(_sse_fallback(), headers={"Content-Type":"text/event-stream","Cache-Control":"no-cache","Connection":"keep-alive","X-Accel-Buffering":"no"})
+  
+      def event_stream():
+          yielded = False
++         # коалесинг маленьких чанков в более крупные куски
++         import time
++         buf: list[str] = []
++         last_emit = time.monotonic()
++         MIN_CHARS = int(os.getenv("NOMIS_SSE_MIN_EMIT_CHARS", "24"))
++         MAX_LATENCY = float(os.getenv("NOMIS_SSE_MAX_LATENCY", "0.35"))
++         EMIT_ON = set(" \t\n.,;:!?…)]}»％％")  # пробел/знаки как «естественные» границы
++ 
+          # >>> МГНОВЕННЫЙ «кик» для клиента, чтобы заголовки и тело ушли сразу
+          yield "event: nomis\n"
+          yield "data: ⏳ stream-start\n\n"
+          try:
+              for chunk in streaming.iter_text():  # синхронный итератор из core/config.StreamingLLMResponse
+                  if not chunk:
+                      continue
+-                 payload_line = str(chunk).rstrip("\n")
+-                 yielded = True
+-                 logger.debug("SSE chunk sent", extra={"len": len(payload_line), "preview": payload_line[:120]})
+-                 yield f"data: {payload_line}\n\n"
++                 buf.append(str(chunk))
++                 now = time.monotonic()
++                 text_now = "".join(buf)
++                 # критерий отдачи: достаточно символов + естественная граница
++                 if len(text_now) >= MIN_CHARS and (text_now[-1].isspace() or text_now[-1] in EMIT_ON):
++                     yielded = True
++                     logger.debug("SSE chunk sent", extra={"len": len(text_now), "preview": text_now[:120]})
++                     yield f"data: {text_now.rstrip()}\n\n"
++                     buf.clear()
++                     last_emit = now
++                 # или истёк таймаут — чтобы UI не «вис»
++                 elif now - last_emit >= MAX_LATENCY and text_now:
++                     yielded = True
++                     logger.debug("SSE timeout flush", extra={"len": len(text_now), "preview": text_now[:120]})
++                     yield f"data: {text_now.rstrip()}\n\n"
++                     buf.clear()
++                     last_emit = now
+          except Exception:
+              logger.exception("SSE stream iterator failed", extra={"text": text, "meta": meta})
+              # падение — читаемый fallback
+              for line in _outline_stream(text):
+                  yield f"data: {line.rstrip()}\n\n"
+          finally:
++             # финальный флеш «хвостика»
++             if buf:
++                 rest = "".join(buf).rstrip()
++                 if rest:
++                     yield f"data: {rest}\n\n"
+              yield "event: end\n"
+              yield "data: [DONE]\n\n"
+              if not yielded:
+                  logger.debug("SSE ended without model chunks", extra={"query_preview": text[:120]})
+  
+      headers = {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "Connection": "keep-alive",
+          "X-Accel-Buffering": "no",
+      }
+      return StreamingResponse(event_stream(), headers=headers)

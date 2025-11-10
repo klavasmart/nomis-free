@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT=~/nomis_project
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 echo "[bootstrap] Создаю виртуальное окружение..."
@@ -8,17 +8,18 @@ python3 -m venv venv
 # shellcheck source=/dev/null
 . venv/bin/activate
 
-echo "[bootstrap] Обновляю pip и устанавливаю requirements..."
-pip install --upgrade pip setuptools wheel >/dev/null
+echo "[bootstrap] Устанавливаю зависимости (offline режим)..."
 if [ -f requirements.txt ]; then
-  pip install -r requirements.txt
+  pip install -r requirements.txt >/dev/null
 else
-  echo "requirements.txt отсутствует, создай ~/nomis_project/requirements.txt" >&2
+  echo "requirements.txt отсутствует, создай $ROOT/requirements.txt" >&2
 fi
 
-mkdir -p logs infra/backup media/generated chronicles core cli ui/tui ui/web models/fast_model models/heavy_model memory observability plugins tests ci
+mkdir -p logs infra/backup media/generated chronicles core cli ui/tui ui/web memory observability plugins tests ci storage config
+touch storage/entries.jsonl
+touch memory/retrieval.sqlite
 
-REPORT=~/nomis_project/logs/setup-report.json
+REPORT="$ROOT/logs/setup-report.json"
 cat > "$REPORT" <<JSON
 {
   "timestamp": "$(date --iso-8601=seconds)",
