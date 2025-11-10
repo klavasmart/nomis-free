@@ -1,5 +1,5 @@
 from architect.memory_manager import MemoryManager
-import json
+
 
 def summarize_failures(limit=50):
     mm = MemoryManager()

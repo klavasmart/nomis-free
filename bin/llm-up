@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+NOMIS_SCRIPT_NAME="nomis-llm"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bin/_nomis-common.sh
+source "${SCRIPT_DIR}/_nomis-common.sh"
+nomis::load_env
+
+foreground=0
+force=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --foreground)
+      foreground=1
+      shift
+      ;;
+    --force)
+      force=1
+      shift
+      ;;
+    *)
+      nomis::die "Unknown flag: $1"
+      ;;
+  esac
+done
+
+if [[ "${MODE}" != "proxy" && "${force}" -ne 1 ]]; then
+  nomis::log "MODE=${MODE}. Skipping local LLM startup."
+  exit 0
+fi
+
+nomis::require_cmd python3
+nomis::require_cmd curl
+
+LLM_BASE="${LLM_URL%/}"
+LLM_HOST="${LLM_HOST:-127.0.0.1}"
+LLM_PORT="${LLM_PORT:-8010}"
+NOMIS_CHAT_FORMAT="${NOMIS_CHAT_FORMAT:-chatml}"
+MODELS_URL="${LLM_BASE}/models"
+PID_FILE="${LOGS_DIR}/llm.pid"
+MODEL_PATH="$(nomis::abspath "${NOMIS_MODEL_PATH:-models/active/current.gguf}")"
+
+if [[ ! -f "${MODEL_PATH}" ]]; then
+  nomis::die "Model file ${MODEL_PATH} not found. Update NOMIS_MODEL_PATH or run ./bin/env-sync."
+fi
+
+if curl -fsS --max-time 2 "${MODELS_URL}" >/dev/null 2>&1; then
+  nomis::log "llama.cpp server already healthy on ${MODELS_URL}"
+  exit 0
+fi
+
+port_busy=0
+if command -v ss >/dev/null 2>&1; then
+  if ss -ltn | grep -q ":${LLM_PORT}"; then
+    port_busy=1
+  fi
+elif command -v lsof >/dev/null 2>&1; then
+  if lsof -Pi ":${LLM_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+    port_busy=1
+  fi
+fi
+
+if [[ "${port_busy}" -eq 1 ]]; then
+  nomis::warn "Port ${LLM_PORT} is already in use. If this is another service, stop it or update LLM_PORT."
+  nomis::warn "Tip: ss -ltnp | grep ${LLM_PORT}"
+  nomis::describe_port "${LLM_PORT}" || true
+  exit 1
+fi
+
+CMD=(python3 -m llama_cpp.server \
+  --model "${MODEL_PATH}" \
+  --model_alias "${NOMIS_MODEL}" \
+  --chat_format "${NOMIS_CHAT_FORMAT}" \
+  --n_ctx "${NOMIS_CTX:-4096}" \
+  --n_threads "${NOMIS_THREADS:-8}" \
+  --host "${LLM_HOST}" \
+  --port "${LLM_PORT}")
+
+if [[ "${foreground}" -eq 1 ]]; then
+  nomis::log "Starting llama.cpp server in foreground"
+  exec "${CMD[@]}"
+fi
+
+if nomis::pid_running "${PID_FILE}" >/dev/null 2>&1; then
+  nomis::log "Existing llama.cpp pid $(cat "${PID_FILE}") detected."
+  exit 0
+fi
+
+nomis::log "Booting llama.cpp server (logging to ${LOGS_DIR}/llm.log)"
+(
+  cd "${PROJECT_ROOT}"
+  "${CMD[@]}" >"${LOGS_DIR}/llm.log" 2>&1 &
+  echo $! >"${PID_FILE}"
+)
+
+if nomis::wait_for_http "${MODELS_URL}" 90; then
+  nomis::log "llama.cpp server is ready (${MODELS_URL})"
+else
+  nomis::warn "llama.cpp server did not become ready in 90s."
+  nomis::warn "Check ${LOGS_DIR}/llm.log, ensure NOMIS_THREADS is tuned, or verify ${MODEL_PATH}."
+  exit 1
+fi

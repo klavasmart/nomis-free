@@ -1,4 +1,6 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 p = pathlib.Path("interfaces/adapter_webhook.py")
 s = p.read_text(encoding="utf-8")
@@ -11,24 +13,29 @@ if "app = FastAPI()" not in s:
     # вставим после первой строки импортов
     lines = s.splitlines(True)
     ins = 0
-    for i,l in enumerate(lines):
-        if l.startswith(("from ", "import ")): ins = i+1
-        elif l.strip(): break
+    for i, l in enumerate(lines):
+        if l.startswith(("from ", "import ")):
+            ins = i + 1
+        elif l.strip():
+            break
     lines.insert(ins, "app = FastAPI()\n")
     s = "".join(lines)
+
 
 def ensure_router(text: str, name: str) -> str:
     if re.search(rf"^\s*{name}\s*=\s*APIRouter\(\)\s*$", text, flags=re.M):
         return text
     # попытаемся поставить сразу после health_router = APIRouter()
-    m = re.search(r"^\s*health_router\s*=\s*APIRouter\(\)\s*$", text, flags=re.M)
+    m = re.search(r"^\s*health_router\s*=\s*APIRouter\(\)\s*$",
+                  text, flags=re.M)
     if m:
-        return text[:m.end()] + f"\n{name} = APIRouter()\n" + text[m.end():]
+        return text[: m.end()] + f"\n{name} = APIRouter()\n" + text[m.end() :]
     # иначе — после объявления app = FastAPI()
     m = re.search(r"^\s*app\s*=\s*FastAPI\(\)\s*$", text, flags=re.M)
     if m:
-        return text[:m.end()] + f"\n{name} = APIRouter()\n" + text[m.end():]
+        return text[: m.end()] + f"\n{name} = APIRouter()\n" + text[m.end() :]
     return text + f"\n{name} = APIRouter()\n"
+
 
 # 1) создадим недостающие роутеры
 for router_name in ("core_router", "memory_router"):
@@ -91,9 +98,16 @@ if not re.search(r'@memory_router\.get\("/memory/health"\)', s):
     """)
 
 # 3) подчистим возможные дубли include_router(...) и подключим в конце файла
-s = re.sub(r'^\s*app\.include_router\(\s*(health_router|core_router|memory_router)\s*\)\s*$',
-           '', s, flags=re.M)
-s = s.rstrip() + "\n\napp.include_router(health_router)\napp.include_router(core_router)\napp.include_router(memory_router)\n"
+s = re.sub(
+    r"^\s*app\.include_router\(\s*(health_router|core_router|memory_router)\s*\)\s*$",
+    "",
+    s,
+    flags=re.M,
+)
+s = (
+    s.rstrip()
+    + "\n\napp.include_router(health_router)\napp.include_router(core_router)\napp.include_router(memory_router)\n"
+)
 
 if s != orig:
     p.with_suffix(".py.backup_routes").write_text(orig, encoding="utf-8")

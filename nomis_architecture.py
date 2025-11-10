@@ -5,11 +5,13 @@ from collections import defaultdict
 
 ARCH_FILE = "/root/nomis_project/nomis_architecture.json"
 
+
 class NomisArchitecture:
     def __init__(self, arch_file=ARCH_FILE):
         if not os.path.exists(arch_file):
-            raise FileNotFoundError(f"Architecture file not found: {arch_file}")
-        with open(arch_file, "r") as f:
+            raise FileNotFoundError(
+                f"Architecture file not found: {arch_file}")
+        with open(arch_file) as f:
             self.arch = json.load(f)
 
     def list_blocks(self):
@@ -50,6 +52,7 @@ class NomisArchitecture:
             for dep in v:
                 print(f"  -> {dep}")
         print("=== End of Graph ===")
+
 
 if __name__ == "__main__":
     na = NomisArchitecture()

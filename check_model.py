@@ -1,7 +1,9 @@
 import os
 
 PROJECT_ROOT = "/root/nomis_project"
-DEESEEK_MODEL_PATH = os.path.join(PROJECT_ROOT, "models/fast_model/deepseek-coder-1.3b-instruct.Q3_K_S.gguf")
+DEESEEK_MODEL_PATH = os.path.join(
+    PROJECT_ROOT, "models/fast_model/deepseek-coder-1.3b-instruct.Q3_K_S.gguf"
+)
 
 # 1️⃣ Проверяем, существует ли файл
 if os.path.exists(DEESEEK_MODEL_PATH):

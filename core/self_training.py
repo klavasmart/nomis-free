@@ -5,5 +5,6 @@ def train_model(data=None):
     else:
         print("Нет данных для обучения")
 
-if __name__=="__main__":
-    train_model([{"x":1,"y":1}])
+
+if __name__ == "__main__":
+    train_model([{"x": 1, "y": 1}])

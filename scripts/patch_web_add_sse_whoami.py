@@ -1,16 +1,19 @@
-import pathlib, re, textwrap, yaml
+import pathlib
+
 pp = pathlib.Path("interfaces/adapter_webhook.py")
 s = pp.read_text(encoding="utf-8")
 
 # импорт StreamingResponse
 if "from starlette.responses import StreamingResponse" not in s:
-    s = s.replace("from types import SimpleNamespace",
-                  "from types import SimpleNamespace\nfrom starlette.responses import StreamingResponse")
+    s = s.replace(
+        "from types import SimpleNamespace",
+        "from types import SimpleNamespace\nfrom starlette.responses import StreamingResponse",
+    )
 
 # whoami
 if '@core_router.get("/whoami")' not in s:
     where = s.find('@core_router.get("/status")')
-    insert = '''
+    insert = """
 @core_router.get("/whoami")
 def core_whoami():
     import yaml, pathlib
@@ -24,12 +27,12 @@ def core_whoami():
     name = data.get("name") or data.get("title") or "Nomis"
     style = data.get("style") or data.get("voice") or {}
     return {"ok": True, "name": name, "style": style, "path": str(p), "exists": p.exists()}
-'''
+"""
     s = s[:where] + insert + s[where:]
 
 # SSE endpoint
 if '@app.post("/process/sse")' not in s:
-    s += '''
+    s += """
 @app.post("/process/sse")
 async def process_sse(req: Request):
     body = await req.json()
@@ -56,6 +59,6 @@ async def process_sse(req: Request):
         msg = f"(sse fallback) {e}"
         MEM.add("assistant", msg, {"route":"fast","stream":True})
         return StreamingResponse(iter([msg]), media_type="text/plain; charset=utf-8")
-'''
+"""
 pp.write_text(s, encoding="utf-8")
 print("[ok] adapter_webhook.py patched: SSE + whoami added")

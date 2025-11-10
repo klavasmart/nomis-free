@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+NOMIS_SCRIPT_NAME="nomis-health"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bin/_nomis-common.sh
+source "${SCRIPT_DIR}/_nomis-common.sh"
+nomis::load_env
+nomis::require_cmd curl
+nomis::require_cmd jq
+
+API_BASE="http://${API_HOST}:${API_PORT}"
+LLM_BASE="${LLM_URL%/}"
+PASS_COLOR="\033[32m"
+FAIL_COLOR="\033[31m"
+INFO_COLOR="\033[36m"
+RESET_COLOR="\033[0m"
+status_ok=true
+
+pass() {
+  printf '%b[PASS]%b %s\n' "${PASS_COLOR}" "${RESET_COLOR}" "$*"
+}
+
+fail() {
+  printf '%b[FAIL]%b %s\n' "${FAIL_COLOR}" "${RESET_COLOR}" "$*"
+  status_ok=false
+}
+
+info() {
+  printf '%b[INFO]%b %s\n' "${INFO_COLOR}" "${RESET_COLOR}" "$*"
+}
+
+check_llm() {
+  if [[ "${MODE}" == "embedded" ]]; then
+    info "MODE=embedded → skipping upstream LLM probe"
+    return
+  fi
+  if curl -sS --max-time 2 "${LLM_BASE}/models" | jq -e '.data | type == "array"' >/dev/null 2>&1; then
+    pass "LLM upstream alive (${LLM_BASE})"
+  else
+    fail "LLM upstream not responding. Try ./bin/llm-up or verify NOMIS_MODEL_PATH."
+  fi
+}
+
+check_api_ready() {
+  if curl -sS --max-time 3 "${API_BASE}/api/health/ready" | jq -e '.ok == true' >/dev/null 2>&1; then
+    pass "API ready @ ${API_BASE}"
+  else
+    fail "API not ready. Inspect ${LOGS_DIR}/api.log."
+  fi
+}
+
+check_sse() {
+  local chat_payload chat_resp chat_id sse_payload
+  chat_payload=$(printf '{"title":"health-%s"}' "$(date +%s)" )
+  chat_resp=$(curl -sS --max-time 5 -X POST "${API_BASE}/api/chats" -H 'Content-Type: application/json' -d "${chat_payload}" || true)
+  chat_id=$(printf '%s' "${chat_resp}" | jq -r '.id // empty')
+  if [[ -z "${chat_id}" ]]; then
+    fail "Unable to create health chat via ${API_BASE}/api/chats."
+    return
+  fi
+  sse_payload='{"content":"health ping","params":{"temperature":0}}'
+  if curl -sS -N --max-time 15 -X POST "${API_BASE}/api/chats/${chat_id}/messages" \
+    -H 'Content-Type: application/json' -d "${sse_payload}" | grep -m1 -E 'event: (chunk|done|error)' >/dev/null; then
+    pass "SSE endpoint returned events"
+  else
+    fail "SSE endpoint stuck (check upstream or NOMIS_MAX_TTFB_SECONDS)."
+  fi
+  curl -sS -X DELETE "${API_BASE}/api/chats/${chat_id}" >/dev/null 2>&1 || true
+}
+
+check_metrics() {
+  if curl -sS --max-time 3 "${API_BASE}/api/metrics" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    pass "Metrics buffer reachable"
+  else
+    fail "Metrics endpoint failed (inspect services/metrics)."
+  fi
+}
+
+check_llm
+check_api_ready
+check_sse
+check_metrics
+
+info "Recent logs"
+for file in llm api web; do
+  path="${LOGS_DIR}/${file}.log"
+  printf '--- %s (%s) ---\n' "${file}" "${path}"
+  if [[ -f "${path}" ]]; then
+    tail -n 10 "${path}"
+  else
+    echo "(no log yet)"
+  fi
+  echo
+done
+
+if [[ "${status_ok}" == true ]]; then
+  info "All checks passed."
+else
+  info "Some checks failed — review logs above or run make logs."
+  exit 1
+fi

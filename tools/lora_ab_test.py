@@ -1,5 +1,6 @@
 # /root/nomis_project/tools/lora_ab_test.py — продвинутый шаблон модуля Nomis (tools)
 
+
 class Lora_ab_test:
     def __init__(self):
         print("Инициализация Lora_ab_test (tools)")

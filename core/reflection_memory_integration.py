@@ -1,8 +1,9 @@
 """
 Attach relevant memory to prompts for the Nomis response flow.
 """
-from typing import List
+
 from core import memory_maintainer as mem
+
 
 def get_relevant_memory(query: str, top_k: int = 5):
     try:
@@ -10,7 +11,8 @@ def get_relevant_memory(query: str, top_k: int = 5):
     except Exception:
         return mem.search_text(query, limit=top_k)
 
-def format_memory_block(entries: List[dict], max_chars: int = 1200) -> str:
+
+def format_memory_block(entries: list[dict], max_chars: int = 1200) -> str:
     if not entries:
         return ""
     parts = []
@@ -28,7 +30,10 @@ def format_memory_block(entries: List[dict], max_chars: int = 1200) -> str:
     block = "\n".join(parts)
     return f"---\nRelevant memories:\n{block}\n---\n"
 
-def attach_memory_to_prompt(prompt: str, user_query: str, top_k: int = 5, max_chars: int = 1200) -> str:
+
+def attach_memory_to_prompt(
+    prompt: str, user_query: str, top_k: int = 5, max_chars: int = 1200
+) -> str:
     mems = get_relevant_memory(user_query, top_k=top_k)
     block = format_memory_block(mems, max_chars=max_chars)
     if not block:

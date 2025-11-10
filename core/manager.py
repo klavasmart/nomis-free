@@ -1,5 +1,7 @@
 """CoreManager - register and manage grains (architect, assistant, chronicle...)"""
+
 from core.grain_router import GrainRouter
+
 
 class CoreManager:
     def __init__(self):

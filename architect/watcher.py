@@ -1,6 +1,7 @@
-import time, os, ast
+import ast
+import time
 from pathlib import Path
-from typing import Set, Dict, List
+
 
 class SimpleWatcher:
     def __init__(self, root: str = ".", poll_interval: float = 2.0):
@@ -8,7 +9,7 @@ class SimpleWatcher:
         self.poll = poll_interval
         self._mtimes = {}
 
-    def scan(self) -> List[Path]:
+    def scan(self) -> list[Path]:
         changed = []
         for p in self.root.rglob("*.py"):
             try:
@@ -24,7 +25,7 @@ class SimpleWatcher:
                 changed.append(p)
         return changed
 
-    def compute_imports(self, file: Path) -> Set[str]:
+    def compute_imports(self, file: Path) -> set[str]:
         res = set()
         try:
             src = file.read_text(encoding="utf-8")

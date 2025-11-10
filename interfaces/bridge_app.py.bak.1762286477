@@ -1,0 +1,139 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from starlette.responses import JSONResponse
+from pathlib import Path
+from typing import Optional
+import json, traceback, time, re
+
+# legacy-приложение (если доступно) под /legacy
+try:
+    from interfaces.nomis_service import app as legacy_app
+except Exception:
+    legacy_app = None
+
+# Мозг (реальный или безопасная заглушка)
+try:
+    from core.brain import NomisBrain
+except Exception:
+    class NomisBrain:  # stub
+        def think(self, text: str, trace: bool = False):
+            return {
+                "text": f"Nomis (stub): {text}",
+                "route": {"layer":"base","tags":["fast-path"],"archetype_bias":{"nomis":0.6,"loki":0.2,"coder":0.2}},
+                "reflection": {"layer":"base","snippets_used":0},
+            }
+
+brain = NomisBrain()
+
+def call_brain(text: str, trace: bool = False):
+    # пробуем разные имена методов и сигнатуры
+    for name in ("think","converse","chat","__call__","respond","reply","process","generate","run","talk"):
+        fn = getattr(brain, name, None)
+        if callable(fn):
+            try:
+                return fn(text, trace=trace)
+            except TypeError:
+                try:
+                    return fn(text)
+                except TypeError:
+                    try:
+                        return fn()
+                    except TypeError:
+                        continue
+    # безнадёжно — вернём echo
+    return {"text": f"[echo] {text}"}
+
+def _to_text(obj) -> str:
+    # dict → популярные ключи
+    if isinstance(obj, dict):
+        for k in ("output","text","response","content","message"):
+            v = obj.get(k)
+            if isinstance(v, str) and v.strip():
+                return v
+    # атрибуты объекта
+    for k in ("output","text","response","content","message"):
+        try:
+            v = getattr(obj, k)
+        except Exception:
+            v = None
+        if isinstance(v, str) and v.strip():
+            return v
+    # строка
+    if isinstance(obj, str):
+        s = obj.strip()
+        # если это JSON-строка — распакуем и попробуем ключи снова
+        if (s.startswith("{") and s.endswith("}")) or (s.startswith("[") and s.endswith("]")):
+            try:
+                j = json.loads(s)
+                return _to_text(j)
+            except Exception:
+                pass
+        return s
+    # финальный fallback
+    try:
+        return str(obj)
+    except Exception:
+        return "<unrenderable>"
+
+def _dump_payload(kind: str, raw_text: str) -> str:
+    d = Path("logs/bridge_payloads")
+    d.mkdir(parents=True, exist_ok=True)
+    ts = int(time.time())
+    p = d / f"{ts}_{kind}.txt"
+    p.write_text(raw_text, encoding="utf-8", errors="ignore")
+    return str(p)
+
+def _clean_v2(txt: str, limit: int = 240, suffix: str = "") -> str:
+    # убираем длинные хвосты памяти/политик
+    txt = re.sub(r"(?s)Воспоминания Nomis:.*", "", txt)
+    txt = re.sub(r"(?s)Policy status.*", "", txt)
+    # схлопываем экранирования и пробелы
+    txt = txt.replace("\\\\", "\\")
+    txt = re.sub(r"[ \t]*\n[ \t]*", "\n", txt).strip()
+    if limit and len(txt) > limit:
+        ell = "…"
+        if suffix:
+            ell += " " + suffix
+        return txt[:limit].rstrip() + ell
+    return txt
+
+class ChatIn(BaseModel):
+    input: str
+    trace: bool = False
+    limit: int = 240
+    raw: bool = False
+
+app = FastAPI(title="Nomis Bridge")
+if legacy_app is not None:
+    app.mount("/legacy", legacy_app)
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.post("/chat")
+def chat(ci: ChatIn):
+    try:
+        raw_obj = call_brain(ci.input, trace=ci.trace)
+        raw_text = _to_text(raw_obj)
+    except Exception as e:
+        return JSONResponse(
+            {"error": "brain_call_failed", "detail": str(e), "traceback": traceback.format_exc()},
+            status_code=500,
+        )
+
+    dump_path = _dump_payload("chat", raw_text)
+
+    # отдать всё как есть
+    if ci.raw:
+        route = raw_obj.get("route") if isinstance(raw_obj, dict) else getattr(raw_obj, "route", None)
+        reflection = raw_obj.get("reflection") if isinstance(raw_obj, dict) else getattr(raw_obj, "reflection", None)
+        archetype = raw_obj.get("archetype") if isinstance(raw_obj, dict) else getattr(raw_obj, "archetype", None)
+        return {"output": raw_text, "route": route, "reflection": reflection, "archetype": archetype, "_dump": dump_path}
+
+    # отдать очищенное/урезанное
+    cleaned = _clean_v2(raw_text, limit=ci.limit, suffix=f"[+см. {dump_path}]")
+    route = raw_obj.get("route") if isinstance(raw_obj, dict) else getattr(raw_obj, "route", None)
+    reflection = raw_obj.get("reflection") if isinstance(raw_obj, dict) else getattr(raw_obj, "reflection", None)
+    archetype = raw_obj.get("archetype") if isinstance(raw_obj, dict) else getattr(raw_obj, "archetype", None)
+    return {"output": cleaned, "route": route, "reflection": reflection, "archetype": archetype}

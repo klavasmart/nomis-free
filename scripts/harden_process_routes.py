@@ -1,7 +1,9 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 ap = pathlib.Path("interfaces/adapter_webhook.py")
-s  = ap.read_text(encoding="utf-8")
+s = ap.read_text(encoding="utf-8")
 orig = s
 
 # 0) убедимся, что есть импорт StreamingResponse

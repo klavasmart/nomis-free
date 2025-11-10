@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+NOMIS_SCRIPT_NAME="nomis-logs"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bin/_nomis-common.sh
+source "${SCRIPT_DIR}/_nomis-common.sh"
+nomis::load_env
+
+for file in llm api web; do
+  touch "${LOGS_DIR}/${file}.log"
+done
+
+tail -n 200 -f "${LOGS_DIR}/api.log" "${LOGS_DIR}/web.log" "${LOGS_DIR}/llm.log"

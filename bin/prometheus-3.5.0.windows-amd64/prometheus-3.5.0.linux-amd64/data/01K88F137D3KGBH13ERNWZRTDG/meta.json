@@ -1,0 +1,17 @@
+{
+	"ulid": "01K88F137D3KGBH13ERNWZRTDG",
+	"minTime": 1761206402705,
+	"maxTime": 1761213600000,
+	"stats": {
+		"numSamples": 53963,
+		"numSeries": 37,
+		"numChunks": 417
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01K88F137D3KGBH13ERNWZRTDG"
+		]
+	},
+	"version": 1
+}

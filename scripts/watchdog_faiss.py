@@ -5,6 +5,7 @@ The previous variant imported non-existent helpers and crashed. This version use
 MemoryMaintainer directly, watching for file changes and triggering reindex when
 needed. Logging happens in logs/memory_watchdog.log.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,6 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Dict, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -40,13 +40,13 @@ def log(message: str) -> None:
         fh.write(line + "\n")
 
 
-def snapshot() -> Tuple[float, float]:
+def snapshot() -> tuple[float, float]:
     entries_mtime = ENTRIES_PATH.stat().st_mtime if ENTRIES_PATH.exists() else 0.0
     sqlite_mtime = SQLITE_PATH.stat().st_mtime if SQLITE_PATH.exists() else 0.0
     return entries_mtime, sqlite_mtime
 
 
-def load_last_index_meta() -> Dict[str, object]:
+def load_last_index_meta() -> dict[str, object]:
     if not FAISS_INDEX.exists():
         return {}
     meta_path = ROOT / "memory" / "retrieval_meta.json"
@@ -69,13 +69,16 @@ def main() -> None:
         try:
             current_state = snapshot()
             if current_state != last_state or not FAISS_INDEX.exists():
-                log(f"[watchdog] detected memory change (state={current_state})")
+                log(
+                    f"[watchdog] detected memory change (state={current_state})")
                 result = mm.reindex_faiss()
                 log(f"[watchdog] reindex result: {result}")
                 last_state = current_state
                 last_meta = load_last_index_meta()
             else:
-                log(f"[watchdog] nothing to do (entries unchanged, count={last_meta.get('count', 'n/a')})")
+                log(
+                    f"[watchdog] nothing to do (entries unchanged, count={last_meta.get('count', 'n/a')})"
+                )
         except Exception as exc:  # pragma: no cover - watchdog should never crash silently
             log(f"[watchdog] error: {exc}")
         time.sleep(max(1, WATCH_INTERVAL))

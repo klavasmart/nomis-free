@@ -1,3 +1,62 @@
-service:
-  llm_url: "http://127.0.0.1:8010/v1"
-  model_name: "nomis"
+# === Nomis Core Configuration ===
+llm_url: http://127.0.0.1:8088/v1/chat/completions
+model_name: nomis
+sse_enabled: true
+
+# === Memory & RAG (retrieval-augmented generation) ===
+rag:
+  enabled: true            # включаем поиск по памяти
+  k: 6                     # сколько похожих воспоминаний извлекать
+  max_ctx_chars: 6000      # ограничение контекста для LLM
+  auto_learn: true         # включаем автообучение (фразы "запомни", "напомни", "удали")
+
+# === Пути ===
+memory_root: /mnt/c/nomis_project/memory
+storage_root: /mnt/c/nomis_project/storage
+
+# === Ограничения поведения ===
+heavy:
+  max_tokens: 900
+  timeout_ms: 35000
+
+fast:
+  max_tokens: 200
+  timeout_ms: 2500
+
+fallback:
+  enabled: true
+  timeout_ms: 40000
+
+# === Поведение и режимы ===
+persona:
+  version: "2025.10.25"
+  mode: "assistant"       # нормальный разговорный режим
+  auto_context: true      # автоматически подмешивать найденные воспоминания
+
+# === Векторизация и память ===
+memory:
+  embedder: hash              # используем быстрый хешевый векторизатор
+  embed_model: none           # отключаем SentenceTransformer
+  disable_transformer: true   # не пытаться грузить MiniLM или BERT
+  rebuild_on_start: false     # не пересоздавать индекс при каждом запуске
+  batch_size: 128
+  update_interval_sec: 3
+
+# === Логи и метрики ===
+logging:
+  level: info
+  include_metrics: false      # /metrics не нужен в локальном режиме
+
+# === Безопасность ===
+sandbox:
+  allow_shell: false
+  allow_net: false
+
+  # --- улучшенные режимы памяти ---
+  hybrid_mode: true          # включить гибридное извлечение (FAISS + FTS)
+  fuzzy_match: true          # мягкие совпадения по смыслу
+  rebuild_on_start: false    # не пересоздавать индекс при каждом запуске
+
+debug:
+  memory_trace: true     # выводить в лог совпавшие воспоминания
+  rag_verbose: true       # показывать контекст, подмешанный к LLM

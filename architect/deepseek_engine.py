@@ -1,16 +1,24 @@
-import os
 import json
-import time
-import logging
 import sqlite3
+import time
 from pathlib import Path
-from typing import Optional
+
+import requests
+
 
 class DeepseekEngine:
-    def __init__(self, memory_dir: str):
-        self.memory_dir = Path(memory_dir)
+    def __init__(
+        self,
+        memory_path: str | Path | None = None,
+        memory_dir: str | None = None,
+        model_name: str = "deepseek-coder:1.3b-instruct-q4_K_M",
+    ):
+        base_path = memory_path or memory_dir or Path("memory/architect/")
+        self.memory_dir = Path(base_path)
         self.history_file = self.memory_dir / "history.jsonl"
         self.db_file = self.memory_dir / "history.db"
+        self.model_name = model_name
+        self.ollama_url = "http://localhost:11434/api/generate"
 
         self.memory_dir.mkdir(parents=True, exist_ok=True)
 
@@ -43,18 +51,29 @@ class DeepseekEngine:
         cur = self.conn.cursor()
         cur.execute(
             "INSERT INTO history (timestamp, prompt, response) VALUES (?, ?, ?)",
-            (time.strftime("%Y-%m-%dT%H:%M:%S"), prompt, response)
+            (time.strftime("%Y-%m-%dT%H:%M:%S"), prompt, response),
         )
         self.conn.commit()
 
     def ask(self, prompt: str) -> str:
-        response = f"[Ark] Received prompt: {prompt}"
+        response_text = "[Error] No response"
+        try:
+            response = requests.post(
+                self.ollama_url,
+                json={"model": self.model_name,
+                    "prompt": prompt, "stream": False},
+                timeout=60,
+            )
+            response.raise_for_status()
+            response_text = response.json().get(
+                "response", "[No response from model]")
+        except Exception as e:
+            response_text = f"[Ark] Ошибка при запросе к Ollama: {e}"
 
-        # сохраняем и в JSONL, и в SQLite
-        self._save_to_jsonl(prompt, response)
-        self._save_to_sqlite(prompt, response)
+        self._save_to_jsonl(prompt, response_text)
+        self._save_to_sqlite(prompt, response_text)
 
-        return response
+        return response_text
 
     def search_history(self, query: str, limit: int = 5):
         cur = self.conn.cursor()
@@ -62,6 +81,6 @@ class DeepseekEngine:
             "SELECT timestamp, prompt, response FROM history "
             "WHERE prompt LIKE ? OR response LIKE ? "
             "ORDER BY id DESC LIMIT ?",
-            (f"%{query}%", f"%{query}%", limit)
+            (f"%{query}%", f"%{query}%", limit),
         )
         return cur.fetchall()

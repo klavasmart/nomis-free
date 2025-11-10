@@ -1,0 +1,13 @@
+# config/thresholds.yaml
+heavy:
+  max_tokens: 700      # было 900/10000 в разных местах — снизим
+  timeout_ms: 30000    # 30s; если нужен длинный SSE — генери через /process/sse
+rag:
+  k: 6
+  max_ctx_chars: 6000
+fallback:
+  enabled: true
+  timeout_ms: 28000
+fast:
+  max_tokens: 200
+  timeout_ms: 1500

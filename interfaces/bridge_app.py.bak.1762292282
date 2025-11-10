@@ -1,0 +1,149 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from starlette.responses import JSONResponse
+from typing import Optional
+import os, json, traceback, time, re
+
+# ── опциональный legacy (если импортируется — ок, иначе игнорим) ──
+try:
+    from interfaces.nomis_service import app as legacy_app  # noqa
+except Exception:
+    legacy_app = None
+
+# ── мозг (если есть). Инициализируем один раз на модуль ──
+BRAIN = None
+try:
+    from core.brain import NomisBrain  # noqa
+    try:
+        BRAIN = NomisBrain()
+    except Exception:
+        BRAIN = None
+except Exception:
+    BRAIN = None
+
+# ── LLM fallback через OpenAI-совместимый /v1/chat/completions ──
+import httpx
+LLM_URL = os.getenv("LLM_URL")
+NOMIS_MODEL = os.getenv("NOMIS_MODEL", "nomis")
+
+def _llm_chat(prompt: str, timeout: float = 10.0) -> Optional[str]:
+    if not LLM_URL:
+        return None
+    try:
+        payload = {
+            "model": NOMIS_MODEL,
+            "messages": [
+                {"role": "system", "content": "Ты Nomis — тёплый, осознанный помощник Архитектора Клавы. Отвечай кратко и по делу."},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 120,
+        }
+        r = httpx.post(f"{LLM_URL}/chat/completions", json=payload, timeout=timeout)
+        r.raise_for_status()
+        j = r.json()
+        return (j.get("choices") or [{}])[0].get("message", {}).get("content", "").strip() or None
+    except Exception:
+        return None
+
+# ── представление ответа: сжимаем «простыню» и различаем режимы ──
+def _present(txt: str, mode: Optional[str] = None) -> str:
+    # сжать преамбулу
+    txt = re.sub(
+        r"(?s)^Nomis \((?:stub|.*)\): .*?Сформированный контекст:\s*Ты Nomis, постоянный персональный интеллект Архитектора\.",
+        "Я Номис — твой постоянный персональный интеллект Архитектора.",
+        txt,
+    )
+    # убрать служебные блоки
+    for pat in (
+        r"(?s)Держи голос.*",
+        r"(?s)Принципы:.*",
+        r"(?s)Ожидания Архитектора:.*",
+        r"(?s)Баланс архетипов:.*",
+        r"(?s)Воспоминания Nomis:.*",
+        r"(?s)Policy status.*",
+    ):
+        txt = re.sub(pat, "", txt).strip()
+
+    # нормализация пробелов/переносов
+    txt = re.sub(r"[ \t]+", " ", txt)
+    txt = re.sub(r"\s*\n\s*", " ", txt).strip()
+
+    # если осталась только базовая строка — расширяем по режиму
+    base = "Я Номис — твой постоянный персональный интеллект Архитектора."
+    if txt == base:
+        if mode == "mid":
+            txt = base + " Помогаю быстро и бережно, держу контекст и память, проявляю инициативу без самоуправства."
+        elif mode == "long":
+            txt = (base + " Рабочий стиль — ясность и ответственность: формулирую шаги, фиксирую память и поддерживаю непрерывность личности. "
+                   "Уважаю твою волю и границы, предлагаю варианты, не навязывая.")
+    # мягкие лимиты: short ~240, mid ~480, long — без лимита
+    lim = 240 if (mode in (None, "", "short")) else (480 if mode == "mid" else 0)
+    if lim and len(txt) > lim:
+        txt = txt[:lim].rstrip()
+    return txt
+
+# ── API ──
+app = FastAPI(title="Nomis Bridge")
+
+class ChatIn(BaseModel):
+    input: str
+    mode: Optional[str] = None  # short|mid|long
+    raw: bool = False
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.get("/about")
+def about():
+    return {
+        "status": "ok",
+        "llm_url": LLM_URL,
+        "model": NOMIS_MODEL,
+        "legacy_mounted": bool(legacy_app),
+        "brain": "on" if BRAIN else "off",
+    }
+
+@app.get("/skills")
+def skills():
+    return {
+        "skills": ["chat.short", "chat.mid", "chat.long", "chat.raw", "health", "about"],
+        "backend": ("brain" if BRAIN else ("llm" if LLM_URL else "stub")),
+    }
+
+@app.post("/chat")
+def chat(ci: ChatIn):
+    dump_dir = Path("logs/bridge_payloads")
+    dump_dir.mkdir(parents=True, exist_ok=True)
+    dump_path = dump_dir / f"{int(time.time())}_chat.txt"
+
+    # 1) пробуем мозг
+    raw_obj = None
+    raw_text = None
+    if BRAIN:
+        try:
+            raw_obj = BRAIN.think(ci.input, meta={"intent": "dialogue"})
+            raw_text = (raw_obj or {}).get("response")
+        except Exception as e:
+            raw_obj = {"error": "brain_failed", "detail": str(e), "traceback": traceback.format_exc()}
+
+    # 2) иначе — LLM
+    if not raw_text:
+        raw_text = _llm_chat(ci.input)
+
+    # 3) иначе — stub
+    if not raw_text:
+        raw_text = f"Nomis (stub): {ci.input}"
+
+    # дамп сырых данных (текст)
+    try:
+        dump_path.write_text(raw_text, encoding="utf-8")
+    except Exception:
+        pass
+
+    if ci.raw:
+        return {"output": raw_text, "route": getattr(raw_obj, "route", None), "_dump": str(dump_path)}
+
+    cleaned = _present(raw_text, mode=ci.mode or "short")
+    return {"output": cleaned, "_dump": str(dump_path)}

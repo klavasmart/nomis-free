@@ -1,15 +1,19 @@
-import re, sys, pathlib
+import pathlib
+import re
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 t = ROOT / "interfaces" / "adapter_webhook.py"
 if not t.exists():
     c = list(ROOT.rglob("adapter_webhook.py"))
     if not c:
-        print("[!] adapter_webhook.py не найден"); sys.exit(2)
+        print("[!] adapter_webhook.py не найден")
+        sys.exit(2)
     t = c[0]
 
 src = t.read_text(encoding="utf-8")
 orig = src
+
 
 def ensure_fastapi_imports(s: str) -> str:
     # есть ли строка "from fastapi import ..."
@@ -18,31 +22,45 @@ def ensure_fastapi_imports(s: str) -> str:
         names = [v.strip() for v in m.group(1).split(",")]
         need = False
         if "FastAPI" not in names:
-            names.append("FastAPI"); need = True
+            names.append("FastAPI")
+            need = True
         if "APIRouter" not in names:
-            names.append("APIRouter"); need = True
+            names.append("APIRouter")
+            need = True
         if need:
-            s = re.sub(r"^from\s+fastapi\s+import\s+[^\n]+$",
-                       "from fastapi import " + ", ".join(sorted(set(names))),
-                       s, count=1, flags=re.M)
+            s = re.sub(
+                r"^from\s+fastapi\s+import\s+[^\n]+$",
+                "from fastapi import " + ", ".join(sorted(set(names))),
+                s,
+                count=1,
+                flags=re.M,
+            )
         return s
     # может быть "import fastapi" без FastAPI-импорта
     if "import fastapi" in s and "FastAPI(" in s:
-        s = re.sub(r"(^import fastapi[^\n]*\n)", r"\1from fastapi import FastAPI, APIRouter\n", s, count=1, flags=re.M)
+        s = re.sub(
+            r"(^import fastapi[^\n]*\n)",
+            r"\1from fastapi import FastAPI, APIRouter\n",
+            s,
+            count=1,
+            flags=re.M,
+        )
         return s
     # вообще нет импортов fastapi — добавим в самый верх
     return "from fastapi import FastAPI, APIRouter\n" + s
 
+
 def insert_after_imports(s: str, block: str) -> str:
     lines = s.splitlines(True)
     idx = 0
-    for i,l in enumerate(lines):
-        if l.startswith(("from ","import ")):
+    for i, l in enumerate(lines):
+        if l.startswith(("from ", "import ")):
             idx = i + 1
         elif l.strip():
             break
     lines.insert(idx, block)
     return "".join(lines)
+
 
 # 1) гарантируем нужные импорты
 src = ensure_fastapi_imports(src)
@@ -52,19 +70,23 @@ if "health_router = APIRouter()" not in src:
     src = insert_after_imports(src, "health_router = APIRouter()\n")
 
 # 3) если где-то декоратор ещё привязан к app — переведём его на router
-src = re.sub(r"@\s*app\.get\(\s*[\"']/models/health[\"']\s*\)",
-             "@health_router.get(\"/models/health\")", src)
+src = re.sub(
+    r"@\s*app\.get\(\s*[\"']/models/health[\"']\s*\)", '@health_router.get("/models/health")', src
+)
 
 # 4) гарантируем app = FastAPI() и include_router сразу после него
 if "app = FastAPI" not in src:
-    src = insert_after_imports(src, "app = FastAPI()\napp.include_router(health_router)\n")
+    src = insert_after_imports(
+        src, "app = FastAPI()\napp.include_router(health_router)\n")
 else:
     # убедимся, что include_router стоит после объявления app
     # найдём позицию app = FastAPI(…)
     m = re.search(r"app\s*=\s*FastAPI\([^\)]*\)\s*", src)
-    if m and "include_router(health_router)" not in src[m.end():m.end()+200]:
+    if m and "include_router(health_router)" not in src[m.end() : m.end() + 200]:
         # вставим сразу после app
-        src = src[:m.end()] + "\napp.include_router(health_router)\n" + src[m.end():]
+        src = src[: m.end()] + \
+                          "\napp.include_router(health_router)\n" + \
+                                                src[m.end() :]
 
 # 5) если по какой-то причине блок с обработчиком health отсутствует — добавим безопасный
 if "/models/health" not in src:

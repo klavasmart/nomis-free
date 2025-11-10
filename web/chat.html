@@ -1,39 +1,383 @@
-<!doctype html><meta charset="utf-8">
-<title>Nomis chat</title>
-<style>body{font:14px/1.45 system-ui, sans-serif;max-width:860px;margin:24px auto;padding:0 12px}
-#log{white-space:pre-wrap;border:1px solid #ddd;padding:10px;border-radius:8px;min-height:160px}
-form{display:flex;gap:8px;margin:10px 0}input[type=text]{flex:1;padding:8px;border-radius:8px;border:1px solid #ccc}
-button{padding:8px 12px;border-radius:8px;border:1px solid #aaa;background:#f6f6f6;cursor:pointer}
-.small{opacity:.65;font-size:12px;margin:6px 0}
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Nomis · Организм</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --sidebar: #edf1ff;
+  --border: #d6dcf0;
+  --accent: #4a6aff;
+  --accent-soft: rgba(74,106,255,.12);
+  --text: #1f2533;
+  --muted: #5c6683;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+.wrapper { max-width: 1200px; margin: 0 auto; padding: 28px 18px 36px; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+header h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+header .subtitle { color: var(--muted); font-size: 13px; }
+main.layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 22px; }
+.chat-column, .sidebar { background: var(--panel); border-radius: 18px; border: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; min-height: 520px; }
+.sidebar { background: var(--sidebar); }
+.messages { flex: 1; overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 16px; }
+.message { display: flex; gap: 12px; }
+.message .avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.message.user .avatar { background: var(--accent); color: #fff; }
+.message.assistant .avatar { background: var(--accent-soft); color: var(--accent); }
+.message .bubble { background: #f3f5ff; padding: 14px 16px; border-radius: 16px; flex: 1; white-space: pre-wrap; line-height: 1.55; letter-spacing: .01em; }
+.message.user .bubble { background: var(--accent-soft); }
+.message .meta { margin-top: 10px; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+.meta span { display: inline-flex; gap: 6px; align-items: center; }
+.meta strong { font-weight: 600; color: var(--accent); }
+.composer { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+textarea { width: 100%; border-radius: 16px; border: 1px solid var(--border); padding: 12px 14px; min-height: 80px; resize: vertical; font: inherit; }
+.composer-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+select { border-radius: 14px; padding: 8px 12px; border: 1px solid var(--border); font: inherit; background: #fff; color: inherit; }
+button { cursor: pointer; border: none; border-radius: 16px; padding: 10px 16px; font: inherit; background: var(--accent); color: #fff; transition: opacity .2s ease, transform .15s ease; }
+button:hover { opacity: .92; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .55; cursor: default; transform: none; }
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.sidebar section { margin-bottom: 18px; }
+.sidebar h2 { font-size: 15px; margin: 0 0 8px; letter-spacing: .02em; }
+.sidebar .card { background: rgba(255,255,255,.7); border-radius: 14px; padding: 12px 14px; border: 1px solid rgba(74,106,255,.15); display: grid; gap: 6px; }
+.sidebar .value { font-weight: 600; }
+.sidebar ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.sidebar li { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.sidebar .skill-btn { background: transparent; color: var(--accent); border: 1px solid rgba(74,106,255,.4); padding: 6px 10px; border-radius: 12px; font-size: 12px; cursor: pointer; }
+.sidebar .skill-btn:hover { background: rgba(74,106,255,.08); }
+.badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 11px; }
+.status-light { width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.status-good { background: #38c172; }
+.status-warn { background: #f6993f; }
+.status-bad { background: #e3342f; }
+.empty-state { text-align: center; color: var(--muted); margin-top: 30px; font-size: 14px; }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(74,106,255,.25); border-top-color: var(--accent); animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 960px) {
+  main.layout { grid-template-columns: 1fr; }
+  .sidebar { order: -1; }
+}
 </style>
-<h1>Nomis chat (SSE)</h1>
-<form id="f"><input id="q" type="text" placeholder="Введите запрос..." autofocus><button>Send</button></form>
-<div class="small">События:</div>
-<div id="log"></div>
+<body>
+<div class="wrapper">
+  <header>
+    <div>
+      <h1>Nomis · цифровой организм</h1>
+      <div class="subtitle">Знания, память, эволюция — локально на вашей машине</div>
+    </div>
+    <div class="subtitle" id="status-hint">Shift+Enter — новая строка, Enter — отправить</div>
+  </header>
+  <main class="layout">
+    <section class="chat-column">
+      <div id="messages" class="messages"></div>
+      <div class="composer">
+        <textarea id="input" placeholder="Сформулируйте запрос…"></textarea>
+        <div class="composer-controls">
+          <div class="subtitle" id="stream-status" style="display:none"><span class="spinner"></span> Nomis думает…</div>
+          <select id="mode">
+            <option value="short">Кратко</option>
+            <option value="mid" selected>С балансом деталей</option>
+            <option value="long">Подробно</option>
+          </select>
+          <button type="button" id="send-btn">Отправить</button>
+        </div>
+      </div>
+    </section>
+    <aside class="sidebar">
+      <section>
+        <h2>Состояние</h2>
+        <div class="card" id="health-card">
+          <span><span class="status-light status-good"></span><strong>Муд</strong>: <span class="value" id="health-mood">—</span></span>
+          <span><strong>Стресс</strong>: <span class="value" id="health-stress">—</span></span>
+          <span><strong>Связь</strong>: <span class="value" id="health-connection">—</span></span>
+          <span><strong>Бэкап</strong>: <span class="value" id="health-backup">—</span></span>
+        </div>
+      </section>
+      <section>
+        <h2>Фокус &amp; память</h2>
+        <div class="card">
+          <span><strong>Фокус</strong>: <span class="value" id="focus-current">—</span></span>
+          <span><strong>Следующий шаг</strong>: <span class="value" id="focus-next">—</span></span>
+          <span><strong>Последние решения</strong>:</span>
+          <ul id="memory-tail" class="subtitle"></ul>
+          <button type="button" class="secondary" id="refresh-info">Обновить данные</button>
+        </div>
+      </section>
+      <section>
+        <h2>Навыки</h2>
+        <div class="card">
+          <ul id="skills-list"></ul>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
 <script>
-const log = s => { const d=document.getElementById('log'); d.textContent+=s+"\n"; d.scrollTop=d.scrollHeight; };
-document.getElementById('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = document.getElementById('q').value.trim();
-  if(!text) return;
-  log("> " + text);
-  const resp = await fetch('/process/sse', {method:'POST', headers:{'Content-Type':'application/json','Accept':'text/event-stream'}, body:JSON.stringify({text})});
-  const reader = resp.body.getReader();
-  const dec = new TextDecoder('utf-8');
-  while (true) {
-    const {value, done} = await reader.read(); if (done) break;
-    const chunk = dec.decode(value, {stream:true});
-    chunk.split("\n\n").forEach(b => {
-      if (!b.trim()) return;
-      const lines = b.split("\n");
-      const data = lines.find(x=>x.startsWith("data: "))?.slice(6) ?? "";
-      if (data==="[DONE]") { log("✓ DONE"); return; }
-      try {
-        const obj = JSON.parse(data);
-        if (obj.session_id) log("(sid) " + obj.session_id);
-        if (obj.token) log(obj.token);
-      } catch { log(data); }
-    });
+const API_BASE = (() => {
+  if (location.origin.includes('8090')) return '';
+  if (location.protocol.startsWith('http')) return location.origin;
+  return 'http://127.0.0.1:8090';
+})();
+const BRIDGE_BASE = (() => {
+  if (location.origin.includes('8090')) return location.origin.replace('8090', '8091');
+  if (location.origin.includes('8091')) return location.origin;
+  return 'http://127.0.0.1:8091';
+})();
+
+const state = {
+  messages: [],
+  ready: null,
+  skills: [],
+  memoryTail: [],
+};
+
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send-btn');
+const modeEl = document.getElementById('mode');
+const messagesEl = document.getElementById('messages');
+const streamStatusEl = document.getElementById('stream-status');
+const healthMoodEl = document.getElementById('health-mood');
+const healthStressEl = document.getElementById('health-stress');
+const healthConnEl = document.getElementById('health-connection');
+const healthBackupEl = document.getElementById('health-backup');
+const focusEl = document.getElementById('focus-current');
+const nextStepEl = document.getElementById('focus-next');
+const memoryTailEl = document.getElementById('memory-tail');
+const skillsListEl = document.getElementById('skills-list');
+const refreshInfoBtn = document.getElementById('refresh-info');
+
+const SKILL_PHRASES = {
+  'скажи\\s+одно\\s+короткое\\s+свойство': 'Скажи одно короткое свойство, которое ты понял обо мне',
+  '\\bя\\s+в\\s+двух\\s+словах\\b': 'Я в двух словах',
+};
+
+function scrollToBottom(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+function createMessageElement(role, text){
+  const row = document.createElement('div');
+  row.className = `message ${role}`;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'Вы' : 'Nomis';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  scrollToBottom();
+  return { row, bubble };
+}
+
+function renderAssistantMeta(container, meta){
+  if (!meta) return;
+  const metaBox = document.createElement('div');
+  metaBox.className = 'meta';
+  if (meta.layer){
+    const span = document.createElement('span');
+    span.innerHTML = `<strong>Слой</strong> ${meta.layer}`;
+    metaBox.appendChild(span);
   }
-});
+  if (Array.isArray(meta.tags) && meta.tags.length){
+    const span = document.createElement('span');
+    span.innerHTML = `<strong>Теги</strong> ${meta.tags.join(', ')}`;
+    metaBox.appendChild(span);
+  }
+  if (meta.bias && typeof meta.bias === 'object'){
+    const pairs = Object.entries(meta.bias).map(([k,v]) => `${k}: ${(v*100).toFixed(0)}%`);
+    const span = document.createElement('span');
+    span.innerHTML = `<strong>Архетипы</strong> ${pairs.join(' · ')}`;
+    metaBox.appendChild(span);
+  }
+  if (meta.reflection){
+    const span = document.createElement('span');
+    span.innerHTML = `<strong>Рефлексия</strong> ${meta.reflection}`;
+    metaBox.appendChild(span);
+  }
+  container.appendChild(metaBox);
+}
+
+function summariseReflection(reflection){
+  if (!reflection || typeof reflection !== 'object') return null;
+  const preview = reflection.response_preview || reflection.preview || '';
+  const layer = reflection.layer || '';
+  const snippets = typeof reflection.snippets_used === 'number' ? `${reflection.snippets_used} фрагм.` : '';
+  return [layer, preview, snippets].filter(Boolean).join(' · ').trim();
+}
+
+async function sendMessage(){
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+
+  const userMsg = { role: 'user', text, timestamp: new Date().toISOString() };
+  state.messages.push(userMsg);
+  createMessageElement('user', text);
+
+  const assistantElements = createMessageElement('assistant', '…');
+
+  try{
+    setStreaming(true);
+    const resp = await fetch(`${API_BASE}/process`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, meta: { mode: modeEl.value || 'mid' } }),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const answer = data.text || data.response || data.output || '';
+    assistantElements.bubble.textContent = answer;
+
+    const meta = {
+      layer: data.route && data.route.layer,
+      tags: data.route && data.route.tags,
+      bias: data.route && data.route.archetype_bias,
+      reflection: summariseReflection(data.reflection),
+    };
+    renderAssistantMeta(assistantElements.bubble, meta);
+
+    const assistantMsg = {
+      role: 'assistant',
+      text: answer,
+      timestamp: new Date().toISOString(),
+      meta,
+    };
+    state.messages.push(assistantMsg);
+  }catch(err){
+    assistantElements.bubble.textContent = `Не удалось получить ответ: ${(err && err.message) || err}`;
+  }finally{
+    setStreaming(false);
+    scrollToBottom();
+    refreshReady();
+    refreshMemoryTail();
+  }
+}
+
+function setStreaming(flag){
+  if (flag){
+    streamStatusEl.style.display = 'inline-flex';
+  } else {
+    streamStatusEl.style.display = 'none';
+  }
+  inputEl.disabled = flag;
+  sendBtn.disabled = flag;
+  modeEl.disabled = flag;
+}
+
+async function refreshReady(){
+  try{
+    const resp = await fetch(`${API_BASE}/ready`);
+    if (!resp.ok) throw new Error();
+    const snap = await resp.json();
+    state.ready = snap;
+    const snapshot = snap.snapshot || snap;
+    const health = snapshot.internal_state || {};
+    healthMoodEl.textContent = health.mood || '—';
+    healthStressEl.textContent = typeof health.stress_level === 'number' ? health.stress_level : '—';
+    healthConnEl.textContent = health.connection_quality || '—';
+    healthBackupEl.textContent = snapshot.backup_last_written ? snapshot.backup_last_written : '—';
+
+    const focus = snapshot.focus || {};
+    focusEl.textContent = focus.focus || '—';
+    nextStepEl.textContent = focus.next_step || '—';
+  }catch(err){
+    healthMoodEl.textContent = 'н/д';
+    healthStressEl.textContent = 'н/д';
+    healthConnEl.textContent = 'н/д';
+    healthBackupEl.textContent = 'н/д';
+  }
+}
+
+async function refreshSkills(){
+  try{
+    const resp = await fetch(`${BRIDGE_BASE}/skills`);
+    if (!resp.ok) throw new Error();
+    const data = await resp.json();
+    const skills = data.skills || [];
+    skillsListEl.innerHTML = '';
+    skills.forEach(skill => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = skill.pattern || 'skill';
+      const btn = document.createElement('button');
+      btn.className = 'skill-btn';
+      const phrase = Object.entries(SKILL_PHRASES).find(([pattern]) => pattern === skill.pattern);
+      const sample = phrase ? phrase[1] : skill.pattern.replace(/\b/g, '').replace(/\s\+/g, ' ');
+      btn.textContent = 'Выполнить';
+      btn.addEventListener('click', () => {
+        inputEl.value = sample;
+        sendMessage();
+      });
+      li.appendChild(label);
+      li.appendChild(btn);
+      skillsListEl.appendChild(li);
+    });
+  }catch(err){
+    skillsListEl.innerHTML = '<li class="subtitle">Навыки недоступны</li>';
+  }
+}
+
+async function refreshMemoryTail(){
+  try{
+    const resp = await fetch(`${API_BASE}/memory/recent?n=5`);
+    if (!resp.ok) throw new Error();
+    const data = await resp.json();
+    const entries = data.entries || [];
+    memoryTailEl.innerHTML = '';
+    entries.slice(-5).reverse().forEach(item => {
+      const li = document.createElement('li');
+      li.textContent = `${item.created_at || ''} · ${item.role || ''}: ${truncate(item.text || '', 90)}`;
+      memoryTailEl.appendChild(li);
+    });
+  }catch(err){
+    memoryTailEl.innerHTML = '<li class="subtitle">Не удалось загрузить память</li>';
+  }
+}
+
+function truncate(text, max){
+  if (!text) return '';
+  return text.length > max ? text.slice(0, max).trimEnd() + '…' : text;
+}
+
+function setupEvents(){
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey){
+      ev.preventDefault();
+      sendMessage();
+    }
+  });
+  refreshInfoBtn.addEventListener('click', () => {
+    refreshReady();
+    refreshMemoryTail();
+  });
+}
+
+async function initialise(){
+  setupEvents();
+  await refreshReady();
+  await refreshMemoryTail();
+  await refreshSkills();
+  const welcome = {
+    role: 'assistant',
+    text: 'Я готова. Можешь спросить про память, навыки или текущие задачи.',
+    timestamp: new Date().toISOString(),
+  };
+  state.messages.push(welcome);
+  const { bubble } = createMessageElement('assistant', welcome.text);
+  renderAssistantMeta(bubble, null);
+}
+
+initialise();
+setInterval(() => {
+  refreshReady();
+  refreshMemoryTail();
+}, 60000);
 </script>
+</html>

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+goal="${1:-}"; repo="${2:-.}"
+[[ -z "$goal" ]] && { echo "usage: ark-ds-pro \"цель\" [repo]"; exit 2; }
+export LLM_URL="${LLM_URL:-http://127.0.0.1:8011/v1}"
+export AGENT_MODEL="${AGENT_MODEL:-deepseek-coder}"
+export AGENT_ALLOW_ALL=1
+exec bin/agent "$goal" "$repo"

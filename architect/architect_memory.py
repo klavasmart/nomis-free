@@ -1,5 +1,7 @@
-import yaml, json, datetime
+import datetime
+import json
 from pathlib import Path
+
 
 class ArchitectMemory:
     def __init__(self, path: Path):
@@ -11,7 +13,7 @@ class ArchitectMemory:
         entry = {
             "timestamp": datetime.datetime.now().isoformat(),
             "prompt": prompt,
-            "response": response
+            "response": response,
         }
         with self.history_file.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")

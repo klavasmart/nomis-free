@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nomis SSE test</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; max-width: 780px; margin: 2rem auto; }
+  textarea, input, button { font: inherit; }
+  #log { white-space: pre-wrap; background:#0b1020; color:#e6f3ff; padding:12px; border-radius:10px; min-height: 180px; }
+  .row { display:flex; gap:8px; margin: 8px 0; }
+  .row > * { flex: 1; }
+  button { flex: 0 0 auto; padding: 8px 14px; border-radius: 10px; border: 0; background: #2e6cf6; color: #fff; }
+  button:disabled { opacity: .6; }
+</style>
+<h1>Nomis POST-SSE</h1>
+
+<div class="row">
+  <textarea id="text" rows="3" placeholder="Текст для стрима">кто ты? один абзац — проверяем стример</textarea>
+</div>
+<div class="row">
+  <input id="route" value="fast" />
+  <input id="temperature" type="number" step="0.1" value="0.7" />
+  <input id="top_p" type="number" step="0.05" value="0.9" />
+  <button id="run">Старт</button>
+  <button id="stop" disabled>Стоп</button>
+</div>
+
+<pre id="log"></pre>
+
+<script>
+const $ = (id)=>document.getElementById(id);
+const API_URL = `${location.protocol}//${location.hostname}:8090/process/sse`;
+
+async function ssePost(url, payload, onEvent, signal) {
+  const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal });
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, {stream:true});
+    let sep;
+    while ((sep = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, sep); buf = buf.slice(sep+2);
+      let ev='message', data='';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) ev = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      try { onEvent(ev, data ? JSON.parse(data) : {}); }
+      catch { onEvent(ev, data); }
+    }
+  }
+}
+
+(function main(){
+  let ctrl = null;
+  const log = (ev, data) => { $('log').textContent += `event: ${ev}\n` + `data: ${JSON.stringify(data)}\n\n`; };
+  $('run').onclick = async () => {
+    $('log').textContent = '';
+    $('run').disabled = true; $('stop').disabled = false;
+    ctrl = new AbortController();
+    const params = { temperature: parseFloat($('temperature').value), top_p: parseFloat($('top_p').value) };
+    const payload = { text: $('text').value, forced_route: $('route').value, params };
+    try { await ssePost(API_URL, payload, log, ctrl.signal); }
+    catch (e) { log('error', String(e)); }
+    finally { $('run').disabled = false; $('stop').disabled = true; }
+  };
+  $('stop').onclick = () => { if (ctrl) ctrl.abort(); };
+})();
+</script>

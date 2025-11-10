@@ -1,16 +1,23 @@
-import pathlib, re, textwrap
+import pathlib
+import re
 
 P = pathlib.Path("interfaces/adapter_webhook.py")
 s = P.read_text(encoding="utf-8")
 
+
 def ensure_imports(src: str) -> str:
     if "from fastapi import FastAPI, APIRouter, Request" not in src:
-        src = src.replace("from fastapi import FastAPI, APIRouter",
-                          "from fastapi import FastAPI, APIRouter, Request")
+        src = src.replace(
+            "from fastapi import FastAPI, APIRouter",
+            "from fastapi import FastAPI, APIRouter, Request",
+        )
     if "import yaml" not in src:
-        src = src.replace("import os, json, time, pathlib, requests",
-                          "import os, json, time, pathlib, requests, yaml")
+        src = src.replace(
+            "import os, json, time, pathlib, requests",
+            "import os, json, time, pathlib, requests, yaml",
+        )
     return src
+
 
 def add_threshold_loader(src: str) -> str:
     if "_load_thresholds()" in src:
@@ -36,9 +43,11 @@ def _load_thresholds():
     pos = src.find("# ----------------- Routers -----------------")
     return src[:pos] + block + src[pos:] if pos != -1 else src + block
 
+
 def patch_process_route(src: str) -> str:
     # вырежем старый /process
-    src = re.sub(r'\n@app\.post\("/process"\)[\s\S]*?(?=\n@\w+|^\Z)', "\n", src, flags=re.M)
+    src = re.sub(
+        r'\n@app\.post\("/process"\)[\s\S]*?(?=\n@\w+|^\Z)', "\n", src, flags=re.M)
     # вставим новый /process сразу перед include_router
     ins_pos = src.rfind("app.include_router(")
     if ins_pos == -1:
@@ -109,6 +118,7 @@ def route_probe(payload: dict):
         return {"ok": False, "error": str(e)}
 """
     return src[:ins_pos] + block + src[ins_pos:]
+
 
 s = ensure_imports(s)
 s = add_threshold_loader(s)

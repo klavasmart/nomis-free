@@ -1,4 +1,0 @@
-REFLECTION 20250827T140122Z
-
-SUMMARY:
-FAISS Test — This is a test for FAISS indexing | Test Svitok — Body of test svitok | Новый свиток — Тело свитка — тестовый контент

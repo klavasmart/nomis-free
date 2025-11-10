@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 import re
 from pathlib import Path
 
 P = Path("core/memory_maintainer.py")
 s = P.read_text(encoding="utf-8")
 
+
 def replace_add_entry(src: str) -> str:
-    pat = re.compile(r"(?ms)^(\s*)def\s+add_entry\s*\([^)]*\):\s*.*?(?=^\s*def\s+\w+\s*\()", re.DOTALL)
+    pat = re.compile(
+        r"(?ms)^(\s*)def\s+add_entry\s*\([^)]*\):\s*.*?(?=^\s*def\s+\w+\s*\()", re.DOTALL
+    )
     repl = r"""\1def add_entry(self, role: str, text: str, meta=None):
 \1    \"\"\"Сохраняет запись в entries и (если доступно) в колонку session_id.
 \1    meta может содержать 'session_id' — тогда кладём его в отдельную колонку.
@@ -40,12 +42,15 @@ def replace_add_entry(src: str) -> str:
 \1    return {"ok": True}
 """
     if not pat.search(src):
-        raise SystemExit("Не найдено тело функции add_entry — проверь core/memory_maintainer.py")
+        raise SystemExit(
+            "Не найдено тело функции add_entry — проверь core/memory_maintainer.py")
     return pat.sub(repl, src)
+
 
 def replace_search(src: str) -> str:
     # заменяем всю функцию search на версию с опциональным фильтром sid (session_id)
-    pat = re.compile(r"(?ms)^(\s*)def\s+search\s*\([^)]*\):\s*.*?(?=^\s*def\s+\w+\s*\()", re.DOTALL)
+    pat = re.compile(
+        r"(?ms)^(\s*)def\s+search\s*\([^)]*\):\s*.*?(?=^\s*def\s+\w+\s*\()", re.DOTALL)
     repl = r"""\1def search(self, q: str, top_k: int = 5, sid: str = None):
 \1    \"\"\"FTS5 + bm25 поиск; если sid задан — фильтруем в пределах session_id.\"\"\"
 \1    import json
@@ -78,8 +83,10 @@ def replace_search(src: str) -> str:
 \1    return {"ok": True, "engine": "fts5+bm25", "hits": hits}
 """
     if not pat.search(src):
-        raise SystemExit("Не найдено тело функции search — проверь core/memory_maintainer.py")
+        raise SystemExit(
+            "Не найдено тело функции search — проверь core/memory_maintainer.py")
     return pat.sub(repl, src)
+
 
 s = replace_add_entry(s)
 s = replace_search(s)

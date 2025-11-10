@@ -1,0 +1,9 @@
+# Миссии bootstrap (каждая строка — отдельная цель Ark)
+Создай bin/ports_cleanup.sh: освобождение портов 8010 и 8090, мягкий kill uvicorn/llama_cpp.server, echo статуса.
+Добавь systemd-юнит nomis-llm.service для llama_cpp.server на :8010 (alias nomis, N_CTX=4096, n_threads=8), лог в logs/nomis-llm.log.
+Добавь systemd-юнит nomis-web.service для FastAPI (:8090), с ExecStart "python3 -m interfaces.nomis_service" и Restart=always.
+Почини /process/sse: heartbeat каждые 5с, auto-flush каждые ~200 символов, жесткий таймаут 8с; верни unified diff для interfaces/nomis_service.py.
+Усиль memory/ingest_course.py: логирование ошибок PDF/VTT, прогресс по чанкам, ограничение памяти, try/except вокруг FAISS-save; добавь unit-тест.
+Собери bin/nomis-ecosystem-snapshot.sh: порты (8010,8011,8090), модели, health веба, версии питона/пакетов; вывод в snapshots/ с timestamp.
+Добавь ruff+black конфиги, сделай bin/lint.sh и bin/format.sh, опционально их вызов в snapshot.
+Создай ветку feat/bootstrap-core, оформи коммит и PR_TEMPLATE.md с подробной сводкой изменений и TODO.

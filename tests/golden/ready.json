@@ -1,0 +1,42 @@
+{
+  "basics": {
+    "llm_url": "http://127.0.0.1:8010/v1",
+    "model": "nomis",
+    "persona_version": "2025.10.14"
+  },
+  "checks": {
+    "disk_quota": {
+      "ok": true,
+      "required": true
+    },
+    "faiss_sync": {
+      "in_sync": true,
+      "lag": 0,
+      "ok": true,
+      "required": false
+    },
+    "fts5_read": {
+      "ok": true,
+      "required": true
+    },
+    "jsonl_rw": {
+      "ok": true,
+      "required": true
+    },
+    "llm_coder": {
+      "ok": false,
+      "required": false
+    },
+    "llm_nomis": {
+      "ok": false,
+      "required": false
+    },
+    "persona": {
+      "ok": true,
+      "required": true
+    }
+  },
+  "degraded": true,
+  "ok": true,
+  "ready": true
+}

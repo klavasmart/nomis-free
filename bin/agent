@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+goal="${1:-}"; repo="${2:-.}"
+if [[ -z "$goal" ]]; then echo 'usage: agent "цель" [репо]'; exit 2; fi
+export LLM_URL="${LLM_URL:-http://127.0.0.1:8011/v1}"
+export AGENT_MODEL="${AGENT_MODEL:-deepseek-coder}"
+exec python3 agents/agent_min.py "$goal" "$repo"

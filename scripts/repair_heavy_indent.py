@@ -1,14 +1,17 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 p = pathlib.Path("core/response_scheduler.py")
 s = p.read_text(encoding="utf-8")
 
-m1 = re.search(r'\n\s*def\s+heavy\s*\(self,', s)
-m2 = re.search(r'\n\s*def\s+heavy_stream\s*\(', s)
+m1 = re.search(r"\n\s*def\s+heavy\s*\(self,", s)
+m2 = re.search(r"\n\s*def\s+heavy_stream\s*\(", s)
 if not (m1 and m2 and m2.start() > m1.start()):
-    raise SystemExit("[!] не нашёл границы heavy() — откати изменения или покажи файл")
+    raise SystemExit(
+        "[!] не нашёл границы heavy() — откати изменения или покажи файл")
 
-head, tail = s[:m1.start()], s[m2.start():]
+head, tail = s[: m1.start()], s[m2.start() :]
 
 body = textwrap.dedent("""\
 def heavy(self, text: str, meta: Dict[str, Any]) -> str:

@@ -1,14 +1,28 @@
 # core/architect_grain.py
 from __future__ import annotations
-from typing import Any, Dict, Iterator, Optional
-import logging
-import time
 
-from .config import load_service_config, load_thresholds, load_persona, StreamingLLMResponse
+import logging
+from collections.abc import Iterator
+from typing import Any
+
+from .config import (
+    StreamingLLMResponse,
+    compute_persona_checksum,
+    load_persona,
+    load_persona_meta,
+    load_service_config,
+    load_thresholds,
+    validate_persona_struct,
+)
 from .memory_maintainer import MemoryMaintainer
 from .response_scheduler import ResponseScheduler
 
 logger = logging.getLogger(__name__)
+
+try:  # pragma: no cover - metrics optional
+    from observability.metrics_exporter import PERSONA_VERSION_INFO
+except Exception:  # pragma: no cover
+    PERSONA_VERSION_INFO = None
 
 
 class ArchitectGrain:
@@ -18,10 +32,35 @@ class ArchitectGrain:
       - process(): синхронный fast|heavy (вернёт готовый текст)
       - process_rich(stream=True): отдаёт StreamingLLMResponse с .iter_text()
     """
+
     def __init__(self) -> None:
-        self.service_cfg: Dict[str, Any] = load_service_config().get("service", {})
-        self.thresholds: Dict[str, Any] = load_thresholds()
-        self.persona: Dict[str, Any] = load_persona()
+        self.service_cfg: dict[str, Any] = load_service_config().get(
+            "service", {})
+        self.thresholds: dict[str, Any] = load_thresholds()
+        self.persona: dict[str, Any] = load_persona()
+        self.persona_meta: dict[str, Any] = load_persona_meta()
+        computed_checksum = compute_persona_checksum()
+        valid, reason = validate_persona_struct(self.persona)
+        meta_checksum = self.persona_meta.get("checksum")
+        if valid and meta_checksum and computed_checksum and meta_checksum != computed_checksum:
+            valid = False
+            reason = "persona checksum mismatch"
+        version = str(self.persona_meta.get("version") or "unknown")
+        self.persona_check: dict[str, Any] = {
+            "ok": bool(valid),
+            "reason": "" if valid else reason,
+            "version": version,
+            "checksum": computed_checksum,
+            "expected_checksum": meta_checksum,
+        }
+        if PERSONA_VERSION_INFO is not None:
+            try:
+                PERSONA_VERSION_INFO.labels(
+                    version=version).set(1 if valid else 0)
+            except Exception:
+                pass
+        if not valid:
+            logger.error("persona validation failed: %s", reason)
         self.memory = MemoryMaintainer()
         self.scheduler = ResponseScheduler(
             service_cfg=self.service_cfg,
@@ -31,14 +70,18 @@ class ArchitectGrain:
         )
 
     # ---- helpers ----------------------------------------------------------
-    def _persist_entry(self, role: str, content: str, meta: Optional[Dict[str, Any]] = None) -> None:
+    def _persist_entry(self, role: str, content: str, meta: dict[str, Any] | None = None) -> None:
+        payload = (content or "").strip()
+        if not payload:
+            return
         try:
-            self.memory.add_entry({"type": role, "content": content, "metadata": meta or {}, "created_at": int(time.time())})
+            self.memory.add_entry(role=role or "assistant",
+                                  text=payload, meta=meta)
         except Exception:
             logger.exception("memory.add_entry failed")
 
     # ---- sync API ---------------------------------------------------------
-    def process(self, text: str, *, meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def process(self, text: str, *, meta: dict[str, Any] | None = None) -> dict[str, Any]:
         q = (text or "").strip()
         meta = meta or {}
         if not q:
@@ -62,7 +105,9 @@ class ArchitectGrain:
         return {"ok": True, "route": route, "text": out}
 
     # ---- streaming API ----------------------------------------------------
-    def process_rich(self, text: str, *, stream: bool = True, meta: Optional[Dict[str, Any]] = None) -> StreamingLLMResponse:
+    def process_rich(
+        self, text: str, *, stream: bool = True, meta: dict[str, Any] | None = None
+    ) -> StreamingLLMResponse:
         """
         Возвращает StreamingLLMResponse; если модель не даст ни одного чанка — вернём outline.
         """
@@ -87,3 +132,6 @@ class ArchitectGrain:
                     yield outline
 
         return StreamingLLMResponse(_iter)
+
+    def persona_status(self) -> dict[str, Any]:
+        return dict(self.persona_check)

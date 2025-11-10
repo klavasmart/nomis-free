@@ -1,4 +1,6 @@
-import pathlib, re, textwrap
+import pathlib
+import textwrap
+
 p = pathlib.Path("core/response_scheduler.py")
 s = p.read_text(encoding="utf-8")
 
@@ -65,7 +67,12 @@ if needs_stream:
     patch += "\nResponseScheduler.heavy_stream = _rs_heavy_stream\n"
 
 if patch:
-    s = s.rstrip() + "\n\n# ====== MONKEY-PATCH BEGIN ======\n" + patch + "# ====== MONKEY-PATCH END ======\n"
+    s = (
+        s.rstrip()
+        + "\n\n# ====== MONKEY-PATCH BEGIN ======\n"
+        + patch
+        + "# ====== MONKEY-PATCH END ======\n"
+    )
     p.write_text(s, encoding="utf-8")
     print("[ok] heavy_stream injected" if needs_stream else "[ok] outline helper injected")
 else:

@@ -1,0 +1,13 @@
+# Default code owners
+*       @your-org/nomis-core
+
+# API + backend
+apps/api/  @backend-lead
+apps/api/app/services/  @backend-lead @ml-team
+
+# Web frontend
+apps/web/  @frontend-lead
+
+# Infrastructure
+.bin/ @devops-team
+.github/ @devops-team

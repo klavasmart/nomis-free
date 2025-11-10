@@ -1,3 +1,4 @@
+exit 0  # disabled by Nomis (temp)
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +37,7 @@ done
 
 echo ">> start nomis-web (uvicorn) with ENV"
 nohup env NOMIS_MODEL="$MODEL_ALIAS" NOMIS_SSE_MIN_EMIT_CHARS=96 NOMIS_SSE_MAX_LATENCY=0.30 \
-  uvicorn interfaces.adapter_webhook:app --host "$WEB_HOST" --port "$WEB_PORT" --workers 1 \
+  uvicorn interfaces.nomis_service:app --host "$WEB_HOST" --port "$WEB_PORT" --workers 1 \
   > "$LOGS/nomis-web.log" 2>&1 &
 WEB_PID=$!; echo "WEB PID: $WEB_PID  (logs: $LOGS/nomis-web.log)"
 

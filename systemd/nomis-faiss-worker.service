@@ -1,0 +1,24 @@
+[Unit]
+Description=Nomis FAISS lag worker
+After=nomis-web.service
+Requires=nomis-web.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/nomis
+EnvironmentFile=/etc/nomis.env
+ExecStart=/usr/bin/python3 -m core.faiss_worker --interval 1.0 --batch-size 128
+Restart=always
+RestartSec=2s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+MemoryMax=512M
+TasksMax=128
+ReadWritePaths=/var/lib/nomis /opt/nomis /path/to/repo
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Nomis — Chat</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --accent: #4a6aff;
+  --accent-muted: rgba(74, 106, 255, 0.12);
+  --text: #1d2333;
+  --assistant: #e9edf8;
+  --border: #d5d9e6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+.wrapper {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+header h1 { font-size: 22px; margin: 0; }
+header .status { font-size: 13px; color: #58607a; }
+.chat-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex; flex-direction: column; flex: 1;
+}
+.messages { flex: 1; overflow-y: auto; padding-right: 4px; }
+.message { display: flex; margin-bottom: 16px; }
+.message:last-child { margin-bottom: 0; }
+.message .avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin-right: 12px; font-size: 16px; flex-shrink: 0;
+}
+.message.user .avatar { background: var(--accent); color: white; }
+.message.assistant .avatar { background: var(--assistant); color: #42508f; }
+.message .bubble {
+  background: var(--assistant);
+  padding: 14px 16px; border-radius: 18px; white-space: pre-wrap;
+  width: 100%; line-height: 1.55; letter-spacing: 0.01em;
+}
+.message.user .bubble { background: var(--accent-muted); color: var(--text); }
+.tools {
+  display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap;
+}
+textarea {
+  width: 100%; min-height: 70px; resize: vertical;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); font: inherit;
+}
+.controls { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
+select {
+  border-radius: 12px; padding: 8px 12px; border: 1px solid var(--border);
+  font: inherit; background: #fff; color: inherit;
+}
+button {
+  border: none; border-radius: 14px; padding: 10px 16px; font: inherit; cursor: pointer;
+  background: var(--accent); color: white; transition: opacity 0.2s ease;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.notice { font-size: 13px; color: #606b87; }
+.upload-info {
+  font-size: 13px; color: #48506a; background: rgba(74,106,255,0.08);
+  border-radius: 12px; padding: 10px 12px; margin-top: 10px; display: none;
+}
+.error { color: #c2273f; }
+@media (max-width: 640px) { header h1 { font-size: 18px; } .chat-panel { padding: 16px; } }
+</style>
+<body>
+<div class="wrapper">
+  <header>
+    <div>
+      <h1>Nomis</h1>
+      <div class="status">Локальный помощник с памятью · http://127.0.0.1:8090</div>
+    </div>
+    <div class="notice">Shift+Enter — новая строка</div>
+  </header>
+  <div class="chat-panel">
+    <div id="messages" class="messages"></div>
+    <div class="upload-info" id="upload-info"></div>
+    <div class="tools">
+      <textarea id="input" placeholder="Сформулируйте запрос…"></textarea>
+    </div>
+    <div class="controls">
+      <div>
+        <button type="button" class="secondary" id="upload-btn">Добавить файл</button>
+        <input type="file" id="file-input" style="display:none"
+               accept=".txt,.md,.json,.py,.yml,.yaml,.log,.sql,.csv,.ini,.cfg" />
+        <button type="button" class="secondary" id="analyze-btn" style="display:none">Глубокий обзор</button>
+      </div>
+      <select id="detail-select">
+        <option value="auto">Авто</option>
+        <option value="brief">Кратко</option>
+        <option value="deep" selected>Подробно</option>
+      </select>
+      <button type="button" id="send-btn">Отправить</button>
+    </div>
+  </div>
+</div>
+<script>
+const API_BASE = (location.port === '8090' || location.port === '') ? '' : 'http://127.0.0.1:8090';
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send-btn');
+const uploadBtn = document.getElementById('upload-btn');
+const fileInput = document.getElementById('file-input');
+const uploadInfo = document.getElementById('upload-info');
+const detailSelect = document.getElementById('detail-select');
+const analyzeBtn = document.getElementById('analyze-btn');
+
+let streaming = false;
+let lastUploadedSource = null;
+
+function scrollToBottom(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+function createMessage(role, text=''){
+  const row = document.createElement('div');
+  row.className = `message ${role}`;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'Вы' : 'Nomis';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  row.appendChild(avatar); row.appendChild(bubble);
+  messagesEl.appendChild(row);
+  scrollToBottom();
+  return bubble;
+}
+
+function setStreaming(state){
+  streaming = state;
+  sendBtn.disabled = state;
+  inputEl.disabled = state;
+  detailSelect.disabled = state;
+  if (analyzeBtn) analyzeBtn.disabled = state || !lastUploadedSource;
+}
+
+async function sendMessage(){
+  if (streaming) return;
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+  const detail = detailSelect.value || 'deep';
+
+  createMessage('user', text);
+  const assistantBubble = createMessage('assistant', '…');
+  let buffer = '';
+
+  try {
+    setStreaming(true);
+    const url = API_BASE + '/process/sse?detail=' + encodeURIComponent(detail);
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+      body: JSON.stringify({ text, detail })
+    });
+    if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+
+    while (true){
+      const { value, done } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      chunk.split('\n\n').forEach(block => {
+        if (!block.trim()) return;
+        const dataLine = block.split('\n').find(l => l.startsWith('data: '));
+        if (!dataLine) return;
+        const payload = dataLine.slice(6).trim();
+        if (payload === '[DONE]') return;
+        try {
+          const obj = JSON.parse(payload);
+          if (obj.token) {
+            buffer += obj.token;
+            assistantBubble.textContent = buffer;
+          }
+          if (obj.final) {
+            buffer = obj.final;
+            assistantBubble.textContent = buffer;
+          }
+          if (obj.error) {
+            assistantBubble.textContent = 'Ошибка: ' + obj.error;
+          }
+        } catch {
+          buffer += payload;
+          assistantBubble.textContent = buffer;
+        }
+      });
+    }
+    assistantBubble.textContent = buffer || 'Ответ пуст.';
+  } catch (err) {
+    assistantBubble.textContent = 'Не удалось получить ответ: ' + (err && err.message ? err.message : err);
+  } finally {
+    setStreaming(false);
+    scrollToBottom();
+  }
+}
+
+async function ingestFile(file){
+  if (!file) return;
+  if (streaming){
+    uploadInfo.textContent = 'Дождитесь завершения текущего ответа.';
+    uploadInfo.classList.add('error'); uploadInfo.style.display = 'block';
+    return;
+  }
+  uploadInfo.textContent = 'Читаю файл…';
+  uploadInfo.classList.remove('error'); uploadInfo.style.display = 'block';
+
+  try {
+    const text = await file.text();
+    if (!text.trim()){ uploadInfo.textContent = 'Файл пустой, ничего не записано.'; return; }
+
+    const payload = { filename: file.name, text, size_bytes: file.size };
+    const resp = await fetch(API_BASE + '/memory/upload', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    if (!resp.ok){ throw new Error((await resp.text()) || ('HTTP ' + resp.status)); }
+    const data = await resp.json();
+    if (!data.ok){ throw new Error(data.error || 'ingest_failed'); }
+
+    uploadInfo.textContent = `Записано в память: ${file.name} → ${data.chunks} фрагм.`;
+    lastUploadedSource = file.name;
+    if (analyzeBtn){ analyzeBtn.style.display = 'inline-flex'; analyzeBtn.disabled = false; }
+    if (data.summary){ createMessage('assistant', `Резюме по ${file.name}:\n${data.summary}`); }
+    if (data.outline && Array.isArray(data.outline)){
+      createMessage('assistant', `Оглавление ${file.name}:\n${data.outline.join('\n')}`);
+    }
+  } catch (err){
+    uploadInfo.textContent = 'Не удалось загрузить: ' + (err && err.message ? err.message : err);
+    uploadInfo.classList.add('error');
+    lastUploadedSource = null;
+    if (analyzeBtn) analyzeBtn.disabled = true;
+  } finally {
+    fileInput.value = '';
+  }
+}
+
+async function analyzeDocument(){
+  if (!lastUploadedSource){
+    uploadInfo.textContent = 'Сначала прикрепите файл.';
+    uploadInfo.classList.add('error'); uploadInfo.style.display = 'block';
+    return;
+  }
+  if (streaming) return;
+
+  try{
+    analyzeBtn.disabled = true;
+    uploadInfo.textContent = `Готовлю обзор для ${lastUploadedSource}…`;
+    uploadInfo.classList.remove('error'); uploadInfo.style.display = 'block';
+    const detail = (detailSelect.value === 'brief') ? 'brief' : 'deep';
+    const resp = await fetch(API_BASE + '/documents/summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: lastUploadedSource, detail })
+    });
+    if (!resp.ok){ throw new Error((await resp.text()) || ('HTTP ' + resp.status)); }
+    const data = await resp.json();
+    uploadInfo.textContent = `Анализ готов: ${data.chunks} фрагм., ${data.char_total} символов.`;
+    if (data.summary){ createMessage('assistant', `Глубокий обзор ${data.source}:\n${data.summary}`); }
+    if (data.outline && Array.isArray(data.outline)){
+      createMessage('assistant', `Расширенное оглавление ${data.source}:\n${data.outline.join('\n')}`);
+    }
+  } catch (err){
+    uploadInfo.textContent = 'Не удалось подготовить обзор: ' + (err && err.message ? err.message : err);
+    uploadInfo.classList.add('error');
+  } finally {
+    if (analyzeBtn && lastUploadedSource) analyzeBtn.disabled = false;
+  }
+}
+
+sendBtn.addEventListener('click', sendMessage);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+});
+uploadBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => ingestFile(fileInput.files[0]));
+if (analyzeBtn) analyzeBtn.addEventListener('click', analyzeDocument);
+
+// приветствие
+createMessage('assistant', 'Привет! Я Nomis. Могу отвечать как обычный чат и использовать память проекта (RAG). Прикрепляйте файлы — пополню память и смогу ссылаться на них.');
+</script>
+</html>

@@ -8,9 +8,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
-
-DEFAULT_DB = Path(os.environ.get("CODE_MEMORY_SQLITE", "memory/code_retrieval.sqlite"))
-SQL_FILE = Path(__file__).resolve().parents[1] / "scripts/sql/001_codememory_fts5.sql"
+DEFAULT_DB = Path(os.environ.get("CODE_MEMORY_SQLITE",
+                  "memory/code_retrieval.sqlite"))
+SQL_FILE = Path(__file__).resolve(
+).parents[1] / "scripts/sql/001_codememory_fts5.sql"
 
 
 def main() -> int:

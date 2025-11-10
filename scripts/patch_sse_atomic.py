@@ -1,12 +1,15 @@
-import pathlib, textwrap
+import pathlib
+import textwrap
 
 root = pathlib.Path(__file__).resolve().parents[1]
-fp   = root / "core" / "response_scheduler.py"
-s    = fp.read_text(encoding="utf-8")
+fp = root / "core" / "response_scheduler.py"
+s = fp.read_text(encoding="utf-8")
 
 marker = "# ====== MONKEY-PATCH BEGIN (heavy_stream) ======"
 if marker not in s:
-    raise SystemExit("[!] monkey-patch не найден. Сначала запусти scripts/force_enable_heavy_stream.py")
+    raise SystemExit(
+        "[!] monkey-patch не найден. Сначала запусти scripts/force_enable_heavy_stream.py"
+    )
 
 head = s.split(marker, 1)[0].rstrip()
 

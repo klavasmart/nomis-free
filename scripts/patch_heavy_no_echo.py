@@ -1,4 +1,6 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 p = pathlib.Path("core/response_scheduler.py")
 s = p.read_text(encoding="utf-8")
@@ -16,8 +18,8 @@ s = re.sub(
         "    if r == q:\n"
         "        return True\n"
         "    import re\n"
-        "    rt = re.findall(r\"\\w+\", r)\n"
-        "    qt = re.findall(r\"\\w+\", q)\n"
+        '    rt = re.findall(r"\\w+", r)\n'
+        '    qt = re.findall(r"\\w+", q)\n'
         "    if not rt or not qt:\n"
         "        return False\n"
         "    inter = len(set(rt) & set(qt))\n"

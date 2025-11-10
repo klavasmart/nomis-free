@@ -5,9 +5,9 @@ summarize_manifest.py
 парсит его и генерирует реальную архитектуру проекта с пояснениями.
 Сохраняет вывод в ~/nomis_project/ARCHITECTURE_REAL.md и печатает в stdout.
 """
-import os
-import re
+
 import glob
+import re
 import sys
 from pathlib import Path
 
@@ -96,6 +96,7 @@ EXT_DESC = {
     ".pt": "Вес модели (PyTorch)",
 }
 
+
 def choose_desc(path: Path):
     name = path.name
     if name in DESC:
@@ -106,24 +107,27 @@ def choose_desc(path: Path):
     ext = path.suffix.lower()
     return EXT_DESC.get(ext, "Файл/ресурс проекта")
 
+
 def parse_manifest(manifest_path):
     entries = []
-    pat_arrow = re.compile(r'^(COPIED_FILE|COPIED_DIR|COPIED_TREE|TREE|COPIED|COPIED_DIR|COPIED_FILE|COPIED_TREE|COPIED_DIR)\s*\t?(.*?)\s*(?:->\s*(.*))?$')
+    pat_arrow = re.compile(
+        r"^(COPIED_FILE|COPIED_DIR|COPIED_TREE|TREE|COPIED|COPIED_DIR|COPIED_FILE|COPIED_TREE|COPIED_DIR)\s*\t?(.*?)\s*(?:->\s*(.*))?$"
+    )
     # generic patterns: "EXISTS  /path" or "EXISTS\t/path" or "FILE\tsrc\t->\t dest"
-    with open(manifest_path, 'r', encoding='utf-8', errors='ignore') as f:
+    with open(manifest_path, encoding="utf-8", errors="ignore") as f:
         for raw in f:
             line = raw.strip()
             if not line:
                 continue
             # handle tabbed formats like "COPIED_FILE\tsrc\t->\t dest"
-            if '\t' in line:
-                parts = line.split('\t')
+            if "\t" in line:
+                parts = line.split("\t")
                 # many log lines are like: TYPE \t src \t -> \t dest
                 typ = parts[0].strip()
-                if '->' in line:
+                if "->" in line:
                     # dest is last field
                     dest = parts[-1].strip()
-                    # if dest looks like a path under TARGET, use it; else if parts[1] is path under TARGET, use that
+                    # Prefer destination under TARGET; fallback to the source path if needed.
                     entries.append((typ, parts[1].strip(), dest))
                 else:
                     entries.append((typ, parts[1].strip(), None))
@@ -132,23 +136,27 @@ def parse_manifest(manifest_path):
             m = pat_arrow.match(line)
             if m:
                 typ = m.group(1)
-                src = m.group(2).strip() if m.group(2) else ''
+                src = m.group(2).strip() if m.group(2) else ""
                 dest = m.group(3).strip() if m.group(3) else None
                 entries.append((typ, src, dest))
                 continue
             # fallback: lines starting with keyword and path
-            m2 = re.match(r'^(EXISTS|CREATED_PLACEHOLDER|CREATED_GITKEEP|DIR_OK|SKIP_EXISTS|FILE|DIR)\s+(.+)$', line)
+            m2 = re.match(
+                r"^(EXISTS|CREATED_PLACEHOLDER|CREATED_GITKEEP|DIR_OK|SKIP_EXISTS|FILE|DIR)\s+(.+)$",
+                line,
+            )
             if m2:
                 entries.append((m2.group(1), m2.group(2).strip(), None))
                 continue
             # generic split by '->'
-            if '->' in line:
-                left, right = line.split('->', 1)
+            if "->" in line:
+                left, right = line.split("->", 1)
                 entries.append(("COPIED", left.strip(), right.strip()))
             else:
                 # last resort: treat whole as path (EXISTS)
                 entries.append(("EXISTS", line, None))
     return entries
+
 
 def build_tree(entries):
     tree = {}
@@ -167,26 +175,35 @@ def build_tree(entries):
             # attempt to find any path under TARGET by basename
             name = Path(src).name
             possible = list(TARGET.rglob(name))[:1] if TARGET.exists() else []
-            chosen = Path(possible[0]) if possible else Path(TARGET) / Path(src).name
-        rel = chosen.relative_to(TARGET) if TARGET in chosen.parents or chosen==TARGET else Path(src).name
-        key = rel.parts[0] if len(rel.parts)>0 else "."
+            chosen = Path(possible[0]) if possible else Path(
+                TARGET) / Path(src).name
+        rel = (
+            chosen.relative_to(TARGET)
+            if TARGET in chosen.parents or chosen == TARGET
+            else Path(src).name
+        )
+        key = rel.parts[0] if len(rel.parts) > 0 else "."
         tree.setdefault(key, []).append((rel.as_posix(), typ))
     return tree
 
+
 def format_output(tree):
     lines = []
-    lines.append("# Реальная архитектура проекта (сгенерирована из merge manifest)\n")
+    lines.append(
+        "# Реальная архитектура проекта (сгенерирована из merge manifest)\n")
     lines.append("Проект расположен в: `~/nomis_project`\n")
     lines.append("Ниже — каталог и файлы с краткими пояснениями.\n")
     for section in sorted(tree.keys()):
         lines.append(f"## {section}\n")
         items = sorted(tree[section], key=lambda x: x[0])
         for relpath, typ in items:
-            p = TARGET / relpath
+            TARGET / relpath
             desc = choose_desc(Path(relpath))
-            lines.append(f"- `~/{TARGET.name}/{relpath}` — {desc}  _(статус: {typ})_")
+            lines.append(
+                f"- `~/{TARGET.name}/{relpath}` — {desc}  _(статус: {typ})_")
         lines.append("")  # blank line
     return "\n".join(lines)
+
 
 def main():
     manifests = sorted(glob.glob(str(MANIFEST_GLOB)))
@@ -203,6 +220,7 @@ def main():
         f.write(out)
     print("\n=== Сформирован файл: ~/nomis_project/ARCHITECTURE_REAL.md ===\n")
     print(out[:2000])  # print first chunk for quick inspection
+
 
 if __name__ == "__main__":
     main()

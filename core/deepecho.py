@@ -1,22 +1,40 @@
 from __future__ import annotations
-from typing import Dict, List
 
-def build_system_prompt(persona: Dict, detail: str = "auto") -> str:
+
+def build_system_prompt(persona: dict, detail: str = "auto") -> str:
     """
     Собирает system-prompt на основе персоны.
     detail: "auto"|"high" — сейчас влияет лишь на формулировку строгости.
     """
-    name  = (persona or {}).get("name") or (persona or {}).get("title") or "Nomis"
-    style = (persona or {}).get("style") or {}
-    tone  = style.get("tone") or "дружелюбный и понятный"
-    guard = style.get("guardrails") or "не выдумывай факты; если не уверен — спроси уточнение"
-    strict = "Строго следуй фактам и используй контекст только по делу." if detail == "high" else "Следуй фактам и используй контекст аккуратно."
-    return (
-        f"Ты — ассистент {name}. Тон: {tone}. Правила: {guard}. "
-        f"{strict} Не цитируй вопрос пользователя дословно и не повторяй его текст."
+    p = persona or {}
+    name = p.get("name") or p.get("title") or "Nomis"
+    style = p.get("style") or {}
+    tone = style.get("tone") or "дружелюбный и понятный"
+    guard = style.get(
+        "guardrails") or "не выдумывай факты; если не уверен — спроси уточнение"
+    lexical = style.get("lexical")
+    identity = (p.get("identity") or {}).get("self") or {}
+    intro_rule = identity.get("introduction")
+    strict = (
+        "Строго следуй фактам и используй контекст только по делу."
+        if detail == "high"
+        else "Следуй фактам и используй контекст аккуратно."
     )
+    lines = [
+        f"Ты — ассистент {name}. Тон: {tone}. Правила: {guard}.",
+        strict,
+        "Не цитируй вопрос пользователя дословно и не повторяй его текст.",
+    ]
+    if lexical:
+        lines.append(lexical)
+    if intro_rule:
+        lines.append(intro_rule)
+    return " ".join(line.strip() for line in lines if line and isinstance(line, str))
 
-def compose_messages(user_query: str, *, system_prompt: str, context_lines: List[str]) -> List[Dict[str, str]]:
+
+def compose_messages(
+    user_query: str, *, system_prompt: str, context_lines: list[str]
+) -> list[dict[str, str]]:
     """
     Возвращает список сообщений для Chat Completions:
       - один system с кратким блоком CONTEXT,
@@ -36,5 +54,5 @@ def compose_messages(user_query: str, *, system_prompt: str, context_lines: List
 
     return [
         {"role": "system", "content": sys_text},
-        {"role": "user",   "content": (user_query or "").strip()},
+        {"role": "user", "content": (user_query or "").strip()},
     ]

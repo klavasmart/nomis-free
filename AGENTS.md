@@ -1,36 +1,19 @@
 # Repository Guidelines
 
-This guide summarizes contributor expectations across build, testing, style, and delivery.
-
 ## Project Structure & Module Organization
-- `core/` drives agent orchestration, reflection loops, and memory brokers; treat it as truth source for runtime flows.
-- `interfaces/`, `services/`, `infra/` expose transports, adapters, and host-specific glue.
-- Durable state lives under `memory/`, with supporting governance assets in `chronicles/` and `observability/`.
-- End-user experience splits across `cli/nomisctl/`, `ui/`, and `translation_engine/src/`; mirror updates in `tests/` suites (`tests/unit`, `tests/integration`, `tests/e2e`, `tests/fixtures`).
+Core cognition lives in `core/` (brain, memory, nervous_system, evolution) with orchestrators in `llm_engine/runner.py`. Agent personas, presets, and histories sit in `agents/` and `memory/*.jsonl`, while shared abstractions live under `memory/`. Interfaces extend through `interfaces/` and `service/`, launchers reside in `boot/` plus the `run_*.sh` scripts, and telemetry rolls into `logs/`. Documentation is centralized in `docs/` and `OPERATIONS.md`; regression assets live in `tests/` and `legacy_tests/`.
 
-## Build, Test & Development Commands
-- Run `./bootstrap.sh` once per workstation to verify prerequisites and scaffold required directories.
-- Use `python3 bin/nomisctl start|stop|status` to manage the local stack lifecycle during development.
-- Build llama artifacts via `./scripts/build_llama.sh` and keep outputs inside `models/`.
-- Prefer iterative testing with `pytest -q` or target suites like `pytest tests/unit/test_memory.py`.
+## Build, Test, and Development Commands
+Use `./run_local.sh` for a full-stack loop on `http://127.0.0.1:8090`. `scripts/run_web.sh` hosts the bridge UI only, ideal when iterating on interface flows. `python3 run_nomis.py` opens the diagnostic REPL for step-by-step cognition inspection. Rebuild memory embeddings with `make memory-api && python3 core/memory.py --reindex`. Run `python3 -m pytest -q` and `ruff check .` before sending code for review.
 
 ## Coding Style & Naming Conventions
-- Follow PEP 8: 4-space indent, `snake_case`, explicit relative imports for siblings (see `core/response_scheduler.py`).
-- Annotate orchestrator, memory, and service boundaries with type hints; keep docstrings brief and task focused.
-- Shell scripts stay POSIX-compliant with lowercase function names and hyphenated filenames; avoid Bash-only extensions.
+Target Python 3.11 with four-space indentation, ≤100-character lines, and ASCII unless a file already mandates extended characters. Follow `snake_case` for modules and functions, `PascalCase` for classes, and `UPPER_SNAKE` for constants. Imports are auto-sorted per `pyproject.toml`. Keep comments high-level (why over how) and prefer descriptive names over in-line clarifications.
 
 ## Testing Guidelines
-- Smoke tests: `pytest -q`; extend coverage with integration flows before cross-cutting merges.
-- Guard hardware or model-dependent paths using `@pytest.mark.skipif`.
-- Add regression fixtures when touching `chronicles/` or updating memory schemas; stage reusable payloads in `tests/fixtures`.
+Pytest auto-discovers `tests/test_*.py`; mirror every new behavior with deterministic fixtures and minimal mocks. Prefer focused runs like `python3 -m pytest tests/test_brain.py::test_reflective_cycle` while iterating, then finish with the quiet suite. Tag expensive scenarios with `@pytest.mark.contract`, `observability`, or `slow`, and keep the perception→integration→expression→reflection→memory→evolution loop covered. Add regression tests whenever cognition or memory schemas shift.
 
 ## Commit & Pull Request Guidelines
-- Use short-prefix commit subjects under 72 characters (e.g., `tune thresholds: adjust retry backoff`).
-- Capture rationale and validation commands in commit bodies; reference `pytest` or `python3 bin/nomisctl status` when relevant.
-- PRs should state problem, approach, and attach CLI/UI transcripts; tag maintainers for impacted domains (memory, interfaces, translation).
-- Confirm key commands before requesting review to keep the main branch deployable.
+Format commits as `scope: imperative change` (example: `memory: tighten write lock`) and list each verification command you ran. Pull requests must cite linked issues or tasks, detail risks to memory integrity, HTTP contracts, and evolution stability, and mention manual steps or migrations. Attach CLI snapshots or screenshots if workflows change, and reference playbooks where relevant.
 
-## Security & Configuration Tips
-- Store secrets under `security/` with the keyring loader; never commit plaintext credentials.
-- Add new dependencies or environment variables to `check_env.sh` and mirror defaults in `config/` templates.
-- Keep environment-specific configuration synced before deployment to avoid drift across stacks.
+## Security & Operational Tips
+Never commit `.env`, raw `memory/` artifacts, or sensitive `logs/`. Only expose services externally when `NOMIS_HOST=0.0.0.0` is paired with safeguards from `OPERATIONS.md`. Route experiments through `core/evolution.py`, append mutations to `memory/lineage.jsonl`, and run `boot/health.py` before promoting changes beyond local.

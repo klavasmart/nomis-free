@@ -1,0 +1,174 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from starlette.responses import JSONResponse
+from typing import Optional
+from pathlib import Path
+import os, json, traceback, time, re
+
+# ── опционально монтируем legacy-приложение ──
+try:
+    from interfaces.nomis_service import app as legacy_app  # noqa
+except Exception:
+    legacy_app = None
+
+# ── мозг: реальный или заглушка ──
+try:
+    from core.brain import NomisBrain  # noqa
+except Exception:
+    class NomisBrain:  # минимальная заглушка
+        def think(self, text: str, meta: Optional[dict] = None):
+            return {"response": f"Nomis (stub): {text}", "route": {"layer": "stub"}}
+
+# ── env для LLM fallback ──
+LLM_URL = os.getenv("LLM_URL")
+NOMIS_MODEL = os.getenv("NOMIS_MODEL", "nomis")
+
+try:
+    import httpx  # для LLM fallback
+except Exception:
+    httpx = None
+
+app = FastAPI()
+
+# ── модели ──
+class ChatIn(BaseModel):
+    input: str
+    mode: Optional[str] = None     # short|mid|long
+    trace: Optional[bool] = False
+    raw: Optional[bool] = False
+    limit: Optional[int] = None
+
+# ── утилиты ──
+def _dump_payload(kind: str, text: str) -> str:
+    d = Path("logs/bridge_payloads"); d.mkdir(parents=True, exist_ok=True)
+    name = f"{int(time.time())}_{kind}.txt"
+    p = d / name
+    p.write_text(text if isinstance(text, str) else json.dumps(text, ensure_ascii=False), encoding="utf-8")
+    return str(p)
+
+def _to_text(obj) -> str:
+    # dict — берём приоритетные ключи
+    if isinstance(obj, dict):
+        for k in ("output", "response", "text", "content", "message"):
+            v = obj.get(k)
+            if isinstance(v, str) and v.strip():
+                return v
+    # атрибуты
+    for k in ("output", "response", "text", "content", "message"):
+        try:
+            v = getattr(obj, k)
+            if isinstance(v, str) and v.strip():
+                return v
+        except Exception:
+            pass
+    # строку возвращаем как есть
+    if isinstance(obj, str):
+        return obj
+    # иначе json
+    try:
+        return json.dumps(obj, ensure_ascii=False)
+    except Exception:
+        return str(obj)
+
+def _clean_v2(txt: str, limit: int = 600) -> str:
+    # вырезаем тяжёлые хвосты и нормализуем переносы
+    txt = re.sub(r"(?s)Воспоминания Nomis:.*", "", txt)
+    txt = re.sub(r"(?s)Policy status.*", "", txt)
+    txt = re.sub(r"\s*\n\s*", "\n", txt).strip()
+    if limit and len(txt) > limit:
+        return txt[:limit].rstrip()
+    return txt
+
+def _present(txt: str, mode: Optional[str] = None) -> str:
+    # сжимаем длинную преамбулу в одну фразу и убираем служебные куски
+    txt = re.sub(
+        r"(?s)^Nomis \((?:stub|.*)\): .*?Сформированный контекст:\s*Ты Nomis, постоянный персональный интеллект Архитектора\.",
+        "Я Номис — твой постоянный персональный интеллект Архитектора.",
+        txt,
+    )
+    for pat in (
+        r"(?s)Держи голос.*",
+        r"(?s)Принципы:.*",
+        r"(?s)Ожидания Архитектора:.*",
+        r"(?s)Баланс архетипов:.*",
+    ):
+        txt = re.sub(pat, "", txt).strip()
+
+    # режимы длины
+    lim = 240 if (mode in (None, "", "short")) else (480 if mode == "mid" else 0)
+    if lim and len(txt) > lim:
+        txt = txt[:lim].rstrip()
+    return txt
+
+def _llm_chat(prompt: str, timeout: float = 10.0) -> Optional[str]:
+    if not LLM_URL or not httpx:
+        return None
+    try:
+        with httpx.Client(timeout=timeout) as c:
+            r = c.post(f"{LLM_URL}/chat/completions", json={
+                "model": NOMIS_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+            })
+            r.raise_for_status()
+            data = r.json()
+            return (data.get("choices") or [{}])[0].get("message", {}).get("content", "") or None
+    except Exception:
+        return None
+
+def call_brain(text: str, trace: bool = False):
+    # 1) пробуем NomisBrain
+    try:
+        nb = NomisBrain()
+        obj = nb.think(text, meta={"intent": "dialogue", "trace": trace})
+        if isinstance(obj, dict) and obj.get("response"):
+            return {"output": obj["response"], "route": obj.get("route"), "reflection": obj.get("reflection")}
+    except Exception:
+        pass
+    # 2) fallback: локальный LLM
+    llm = _llm_chat(text)
+    if llm:
+        return {"output": llm, "route": {"layer": "llm-fallback"}}
+    # 3) финальная заглушка
+    return {"output": f"Nomis (stub): {text}", "route": {"layer": "stub"}}
+
+# ── маршруты ──
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.get("/about")
+def about():
+    return {
+        "status": "ok",
+        "llm_url": LLM_URL or "",
+        "model": NOMIS_MODEL,
+        "legacy_mounted": bool(legacy_app),
+    }
+
+@app.get("/skills")
+def skills():
+    return {
+        "skills": ["chat.short", "chat.mid", "chat.long", "chat.raw", "health", "about"],
+        "backend": ("llm+brain" if LLM_URL else "brain-only"),
+    }
+
+if legacy_app:
+    app.mount("/legacy", legacy_app)
+
+@app.post("/chat")
+def chat(ci: ChatIn):
+    try:
+        raw_obj = call_brain(ci.input, trace=ci.trace or False)
+        raw_text = _to_text(raw_obj)
+    except Exception as e:
+        return JSONResponse({"error": "brain_call_failed", "detail": str(e), "traceback": traceback.format_exc()}, status_code=500)
+
+    # форматирование + дамп
+    presented = _present(raw_text, mode=ci.mode)
+    limit = ci.limit if (ci.limit is not None) else (240 if (ci.mode in (None, "", "short")) else (480 if ci.mode == "mid" else 0))
+    cleaned = _clean_v2(presented, limit=limit)
+    dump_path = _dump_payload("chat", raw_text)
+
+    if ci.raw:
+        return {"output": raw_text, "route": raw_obj.get("route"), "reflection": raw_obj.get("reflection"), "_dump": dump_path}
+    return {"output": cleaned, "route": raw_obj.get("route"), "reflection": raw_obj.get("reflection"), "_dump": dump_path}

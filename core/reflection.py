@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any
 
 
 class Reflection:
     """Lightweight post-processing for Nomis responses."""
 
-    def __init__(self, persona: Dict[str, Any] | None = None) -> None:
+    def __init__(self, persona: dict[str, Any] | None = None) -> None:
         self.persona = persona or {}
 
     def clean(self, reply: str, *, query: str = "", route: str = "") -> str:

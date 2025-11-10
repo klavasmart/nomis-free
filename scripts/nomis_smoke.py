@@ -4,10 +4,12 @@
 Usage:
     python scripts/nomis_smoke.py "текст запроса"
 """
+
 from __future__ import annotations
 
 import json
 import sys
+
 from core.architect_grain import ArchitectGrain
 
 

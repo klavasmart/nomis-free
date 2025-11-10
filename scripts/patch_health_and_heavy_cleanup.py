@@ -1,12 +1,15 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 root = pathlib.Path(__file__).resolve().parents[1]
 
 # ---- A) interfaces/adapter_webhook.py: llm_quick_ping -> GET /v1/models (5s) ----
 ap = root / "interfaces" / "adapter_webhook.py"
-s  = ap.read_text(encoding="utf-8")
+s = ap.read_text(encoding="utf-8")
 
-pat = re.compile(r"\ndef\s+llm_quick_ping\s*\([^\)]*\):[\s\S]*?(?=\n@\w|\ndef\s+|\Z)", re.M)
+pat = re.compile(
+    r"\ndef\s+llm_quick_ping\s*\([^\)]*\):[\s\S]*?(?=\n@\w|\ndef\s+|\Z)", re.M)
 new_llm = """
 def llm_quick_ping(timeout=5):
     import requests
@@ -18,13 +21,14 @@ def llm_quick_ping(timeout=5):
 """
 
 if pat.search(s):
-    s = pat.sub("\n"+new_llm+"\n", s)
+    s = pat.sub("\n" + new_llm + "\n", s)
 else:
     # если вдруг функции нет — добавим рядом с _load_llm_cfg
     inj_at = s.find("def _load_llm_cfg")
     if inj_at != -1:
-        end = s.find("\ndef ", inj_at+1)
-        if end == -1: end = len(s)
+        end = s.find("\ndef ", inj_at + 1)
+        if end == -1:
+            end = len(s)
         s = s[:end] + "\n" + new_llm + s[end:]
 
 ap.write_text(s, encoding="utf-8")
@@ -33,12 +37,13 @@ ap.write_text(s, encoding="utf-8")
 rp = root / "core" / "response_scheduler.py"
 rs = rp.read_text(encoding="utf-8")
 
-m1 = re.search(r'\n\s*def\s+heavy\s*\(self,', rs)
-m2 = re.search(r'\n\s*def\s+heavy_stream\s*\(', rs)
+m1 = re.search(r"\n\s*def\s+heavy\s*\(self,", rs)
+m2 = re.search(r"\n\s*def\s+heavy_stream\s*\(", rs)
 if not (m1 and m2 and m2.start() > m1.start()):
-    raise SystemExit("[!] не нашёл heavy()/heavy_stream() — покажи файл core/response_scheduler.py")
+    raise SystemExit(
+        "[!] не нашёл heavy()/heavy_stream() — покажи файл core/response_scheduler.py")
 
-head, tail = rs[:m1.start()], rs[m2.start():]
+head, tail = rs[: m1.start()], rs[m2.start() :]
 
 heavy_body = textwrap.dedent("""\
 def heavy(self, text: str, meta: Dict[str, Any]) -> str:

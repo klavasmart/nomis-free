@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SSE demo (8080 → 8000)</title>
+<style>
+  body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:20px}
+  #log{white-space:pre-wrap;background:#111;color:#0f0;padding:12px;border-radius:8px;height:55vh;overflow:auto}
+  .muted{opacity:.7} button{margin-right:8px}
+</style>
+<h1>SSE → GET <code>/process/sse?demo=1</code></h1>
+<p class="muted">Эта страница: <code id="pg"></code> · Бек: <code id="bk"></code></p>
+<div>
+  <button id="start">Start</button>
+  <button id="stop">Stop</button>
+  <span id="status" class="muted">idle</span>
+</div>
+<pre id="log">(waiting...)</pre>
+<script>
+let es; const logEl=document.getElementById('log'); const st=document.getElementById('status');
+const pg=document.getElementById('pg'); const bk=document.getElementById('bk');
+const API=location.protocol+'//'+location.hostname+':8000';
+pg.textContent=location.href; bk.textContent=API+'/process/sse?demo=1';
+function log(x){logEl.textContent+=(logEl.textContent?'\n':'')+x; logEl.scrollTop=logEl.scrollHeight;}
+function start(){
+  if(es) es.close(); logEl.textContent=''; st.textContent='connecting...';
+  fetch(API+'/process/sse?demo=1').then(r=>log('[probe] '+r.status+' '+(r.headers.get('content-type')||'')))
+                                 .catch(e=>log('[probe] error '+e));
+  es=new EventSource(API+'/process/sse?demo=1');
+  es.onopen  = ()=>{st.textContent='open'; log('[es] open');};
+  es.onerror = (e)=>{st.textContent='error'; log('[es] error');};
+  es.onmessage=(e)=>log('data: '+e.data);
+  es.addEventListener('end', e=>{log('END '+(e.data||'')); st.textContent='ended';});
+}
+function stop(){ if(es){es.close(); es=null; st.textContent='stopped'; log('[es] stopped');}}
+document.getElementById('start').onclick=start; document.getElementById('stop').onclick=stop;
+window.addEventListener('load', start);
+</script>

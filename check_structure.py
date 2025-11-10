@@ -13,13 +13,21 @@ structure = {
     "models": ["fast_model", "heavy_model"],
     "memory": ["short_term.json", "macro_summaries.json", "retrieval_index.faiss", "continuum"],
     "lora": ["adapters", "train_lora.py", "config.json"],
-    "cli": ["nomisctl", "commands/talk.py", "commands/reflect.py", "commands/train.py", "commands/recall.py"],
+    "cli": [
+        "nomisctl",
+        "commands/talk.py",
+        "commands/reflect.py",
+        "commands/train.py",
+        "commands/recall.py",
+    ],
     "config": ["supervisord.conf", "settings.json", "paths.env"],
-    "tests": ["test_memory.py", "test_fastpath.py", "test_heavypath.py", "test_integration.py"]
+    "tests": ["test_memory.py", "test_fastpath.py", "test_heavypath.py", "test_integration.py"],
 }
+
 
 def check_path(path):
     return os.path.exists(path)
+
 
 def main():
     print(f"Проверка структуры проекта Nomis в {BASE_DIR}:\n")
@@ -43,6 +51,7 @@ def main():
         print("\n🎯 Все ключевые компоненты проекта присутствуют.")
     else:
         print("\n⚠️ Не все компоненты найдены. Проверьте отсутствующие элементы.")
+
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cd /root/nomis_project
+export LLM_URL="${LLM_URL:-http://127.0.0.1:8011/v1}"
+export AGENT_MODEL="${AGENT_MODEL:-deepseek-coder}"
+export AGENT_MAX_STEPS="${AGENT_MAX_STEPS:-24}"
+
+goal="$*"
+[ -n "$goal" ] || { echo "usage: bin/scripts-agent '<цель>'"; exit 2; }
+
+prefix=$'Ты — агент по скриптам проекта. Работай ТОЛЬКО внутри каталога scripts/.\n'\
+$'Всегда начинай с {\"tool\":\"list_dir\",\"args\":{\"path\":\"scripts\",\"depth\":1}}.\n'\
+$'Для поиска используй search_text, чтения — read_file, для правок — предлагай unified diff через git_diff/apply_patch (НО НЕ ПРИМЕНЯЙ без явного запроса).\n'\
+$'Отвечай РОВНО одним JSON: либо {\"tool\":...} либо {\"final\":...}.'
+
+if [ -x bin/ark ]; then
+  bin/ark "$prefix  Задача: $goal" .
+else
+  bin/agent "$prefix  Задача: $goal" .
+fi

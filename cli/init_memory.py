@@ -1,4 +1,5 @@
 import time
+
 from core.memory_proxy import ensure_memory_files
 
 # Инициализация памяти

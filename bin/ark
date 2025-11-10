@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+goal="${1:-}"; repo="${2:-.}"
+if [[ -z "$goal" ]]; then
+  echo "usage: ark \"цель\" [путь_к_репо]"; exit 2
+fi
+export LLM_URL="${LLM_URL:-http://127.0.0.1:8011/v1}"
+export AGENT_MODEL="${AGENT_MODEL:-deepseek-coder}"
+exec bin/agent "$goal" "$repo"

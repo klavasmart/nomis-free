@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
+
 from architect.deepseek_engine import DeepseekEngine
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -19,6 +21,7 @@ def main():
         else:
             for row in results:
                 print(f"[{row[0]}] {row[1]} → {row[2]}")
+
 
 if __name__ == "__main__":
     main()

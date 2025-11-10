@@ -1,0 +1,156 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from pathlib import Path
+import json, re, time
+
+# legacy ASGI под /legacy
+from interfaces.nomis_service import app as legacy_app
+
+# Мозг: реальный или заглушка
+try:
+    from core.brain import NomisBrain
+except Exception:
+    class NomisBrain:
+        def think(self, text: str, trace: bool=False):
+            return {"text": f"[stub] {text}", "route":{}, "reflection":{}, "archetype_mix":{"nomis":1.0}}
+
+brain = NomisBrain()
+app = FastAPI(title="Nomis Bridge")
+app.mount("/legacy", legacy_app)
+
+class ChatIn(BaseModel):
+    input: str
+    trace: bool = False
+    raw: bool = False  # если true — не чистим и не триммим
+
+# ---------- распаковка/очистка ----------
+def _maybe_json_unstringify(s: str):
+    for _ in range(2):
+        if isinstance(s, str) and s and s[0] in '{["':
+            try:
+                x = json.loads(s)
+            except Exception:
+                break
+            if isinstance(x, dict) and "text" in x and isinstance(x["text"], str):
+                s = x["text"]
+            elif isinstance(x, (str, list, dict)):
+                s = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)
+            else:
+                break
+        else:
+            break
+    return s
+
+def _normalize_text(value) -> str:
+    if value is None:
+        return ""
+    s = value if isinstance(value, str) else str(value)
+    s = _maybe_json_unstringify(s)
+    s = s.replace("\\n", "\n").replace("\\t", "\t")
+    s = re.sub(r"\\\\{2,}", r"\\", s)
+    lines, out, prev = s.splitlines(), [], None
+    for ln in lines:
+        if ln != prev:
+            out.append(ln)
+        prev = ln
+    return "\n".join(out).strip()
+
+def _maybe_dump_long(prefix: str, text: str, limit: int = 4000):
+    if len(text) <= limit:
+        return text, None
+    folder = Path("logs/bridge_payloads"); folder.mkdir(parents=True, exist_ok=True)
+    fp = folder / f"{int(time.time())}_{prefix}.txt"
+    fp.write_text(text, encoding="utf-8")
+    head = text[:limit] + f"\n\n[... {len(text)-limit} chars truncated; full in {fp}]"
+    return head, str(fp)
+
+# ---------- вызов мозга и извлечение текста ----------
+def _call_brain(text: str, trace: bool=False):
+    for name in ("think","converse","__call__","chat","respond","reply","process","generate","run","talk"):
+        fn = getattr(brain, name, None)
+        if callable(fn):
+            try:
+                return fn(text, trace=trace)
+            except TypeError:
+                return fn(text)
+            except Exception:
+                continue
+    return {"text": text}
+
+def _extract_text(out) -> str:
+    # не dict — пробуем атрибуты/str()
+    if not isinstance(out, dict):
+        t = getattr(out, "text", None) or getattr(out, "output", None)
+        return t if isinstance(t, str) and t.strip() else str(out)
+
+    # прямые ключи в порядке приоритета
+    for k in ("text","output","final","message","content","response","result","answer"):
+        v = out.get(k)
+        if isinstance(v, str) and v.strip():
+            return v
+
+    # OpenAI-образные
+    try:
+        ch0 = out.get("choices", [{}])[0]
+        msg = ch0.get("message", {})
+        c = msg.get("content") or ch0.get("text")
+        if isinstance(c, str) and c.strip():
+            return c
+    except Exception:
+        pass
+
+    # вложенные контейнеры
+    for cont in ("data","payload"):
+        v = out.get(cont)
+        if isinstance(v, dict):
+            for k in ("text","output","final","message","content","response","result","answer"):
+                vv = v.get(k)
+                if isinstance(vv, str) and vv.strip():
+                    return vv
+
+    # fallback: превью из reflection
+    ref = out.get("reflection") or {}
+    prev = ref.get("response_preview") or ref.get("preview")
+    if isinstance(prev, str) and prev.strip():
+        return prev + "\n\n[derived from reflection preview]"
+
+    return ""
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.post("/chat")
+async def chat(req: ChatIn):
+    out = _call_brain(req.input, req.trace)
+
+    raw_text = _extract_text(out)
+
+    if req.raw:
+        final_text, dump_path = raw_text, None
+    else:
+        cleaned = _normalize_text(raw_text)
+        # опционально отрезаем огромный дамп памяти, если он просочился в текст
+        cleaned = re.sub(
+            r"(?s)Воспоминания Nomis:.*?(?=\n\S|\Z)",
+            "[…воспоминания скрыты — см. полный дамп в _dump…]",
+            cleaned,
+            count=1,
+        )
+        final_text, dump_path = _maybe_dump_long("chat", cleaned)
+
+    resp = {"output": final_text}
+
+    if req.trace:
+        if isinstance(out, dict):
+            resp["route"] = out.get("route")
+            resp["reflection"] = out.get("reflection")
+            resp["archetype"] = out.get("archetype_mix") or out.get("archetype")
+        else:
+            resp["route"] = getattr(out, "route", None)
+            resp["reflection"] = getattr(out, "reflection", None)
+            resp["archetype"] = getattr(out, "archetype_mix", None) or getattr(out, "archetype", None)
+        if dump_path:
+            resp["_dump"] = dump_path
+
+    return resp

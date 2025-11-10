@@ -2,21 +2,24 @@ from __future__ import annotations
 
 import json
 import time as _t
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import parse_qs
 
-ASGIApp = Callable[[Dict[str, Any], Callable[..., Any], Callable[..., Any]], Awaitable[None]]
+ASGIApp = Callable[[dict[str, Any], Callable[..., Any],
+    Callable[..., Any]], Awaitable[None]]
 
 
 def json_bytes(
-    obj: Dict[str, Any],
+    obj: dict[str, Any],
     status: int = 200,
-    headers: Optional[List[Tuple[bytes, bytes]]] = None,
-) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    headers: list[tuple[bytes, bytes]] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
     body = (json.dumps(obj, ensure_ascii=False) or "{}").encode("utf-8")
-    head: List[Tuple[bytes, bytes]] = [
+    head: list[tuple[bytes, bytes]] = [
         (b"content-type", b"application/json; charset=utf-8"),
         (b"content-length", str(len(body)).encode("ascii")),
+        (b"access-control-allow-origin", b"*"),
     ]
     if headers:
         head.extend(headers)
@@ -26,12 +29,12 @@ def json_bytes(
     )
 
 
-def sse_bytes(event: str, data: Dict[str, Any]) -> bytes:
-    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
+def sse_bytes(event: str, data: dict[str, Any]) -> bytes:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
 
 
-def _extract_json(receive) -> Callable[[], Awaitable[Dict[str, Any]]]:
-    async def _inner() -> Dict[str, Any]:
+def _extract_json(receive) -> Callable[[], Awaitable[dict[str, Any]]]:
+    async def _inner() -> dict[str, Any]:
         body = b""
         while True:
             msg = await receive()
@@ -58,9 +61,9 @@ def _log(route: str, **kwargs: Any) -> None:
 
 def make_router(
     legacy: ASGIApp,
-    run_tool: Callable[[Dict[str, Any]], Dict[str, Any]],
-    mem_search: Callable[[str, int], List[Dict[str, Any]]],
-    process_handler: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+    run_tool: Callable[[dict[str, Any]], dict[str, Any]],
+    mem_search: Callable[[str, int], list[dict[str, Any]]],
+    process_handler: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> ASGIApp:
     async def app(scope, receive, send):
         if scope.get("type") != "http":
@@ -69,6 +72,21 @@ def make_router(
         method = (scope.get("method") or "GET").upper()
         path = scope.get("path") or "/"
         read_json = _extract_json(receive)
+
+        if method == "OPTIONS":
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 204,
+                    "headers": [
+                        (b"access-control-allow-origin", b"*"),
+                        (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
+                        (b"access-control-allow-headers", b"content-type, accept"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": b""})
+            return
 
         if method == "POST" and path == "/process" and process_handler is not None:
             started = _t.time()
@@ -97,12 +115,28 @@ def make_router(
                         (b"content-type", b"text/event-stream"),
                         (b"cache-control", b"no-cache"),
                         (b"connection", b"keep-alive"),
+                        (b"access-control-allow-origin", b"*"),
                     ],
                 }
             )
-            await send({"type": "http.response.body", "body": sse_bytes("start", {}), "more_body": True})
-            await send({"type": "http.response.body", "body": sse_bytes("final", {"final": final_text}), "more_body": True})
-            await send({"type": "http.response.body", "body": sse_bytes("done", {"ok": True}), "more_body": False})
+            await send(
+                {"type": "http.response.body", "body": sse_bytes(
+                    "start", {}), "more_body": True}
+            )
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": sse_bytes("final", {"final": final_text}),
+                    "more_body": True,
+                }
+            )
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": sse_bytes("done", {"ok": True}),
+                    "more_body": False,
+                }
+            )
             _log(
                 "process/sse",
                 duration_ms=int((_t.time() - started) * 1000),

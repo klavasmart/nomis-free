@@ -1,0 +1,1 @@
+{"cmd": "grep -E "(gguf|model)" bin/run-llm-8011.sh"}

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+NOMIS_SCRIPT_NAME="nomis-up"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bin/_nomis-common.sh
+source "${SCRIPT_DIR}/_nomis-common.sh"
+
+ENV_SYNC="${SCRIPT_DIR}/env-sync"
+LLM_UP="${SCRIPT_DIR}/llm-up"
+API_UP="${SCRIPT_DIR}/api-up"
+WEB_UP="${SCRIPT_DIR}/web-up"
+
+"${ENV_SYNC}"
+nomis::load_env
+
+API_HOST="${API_HOST:-127.0.0.1}"
+API_PORT="${API_PORT:-8081}"
+WEB_HOST="${WEB_HOST:-127.0.0.1}"
+WEB_PORT="${WEB_PORT:-3000}"
+LLM_URL="${LLM_URL:-http://127.0.0.1:8010/v1}"
+
+API_BASE="http://${API_HOST}:${API_PORT}"
+LLM_BASE="${LLM_URL%/}"
+WEB_BASE="http://${WEB_HOST}:${WEB_PORT}"
+
+check_model() {
+  if [[ "${MODE}" != "proxy" ]]; then
+    return
+  fi
+  local model_path
+  model_path="$(nomis::abspath "${NOMIS_MODEL_PATH:-models/active/current.gguf}")"
+  if [[ ! -f "${model_path}" ]]; then
+    nomis::die "Missing model file ${model_path}. Download a GGUF model or update NOMIS_MODEL_PATH."
+  fi
+}
+
+check_web_env() {
+  local expected="NEXT_PUBLIC_NOMIS_API=${API_BASE}"
+  local env_file="${PROJECT_ROOT}/apps/web/.env.local"
+  if [[ -f "${env_file}" ]]; then
+    local actual
+    actual="$(grep -m1 '^NEXT_PUBLIC_NOMIS_API=' "${env_file}" || true)"
+    if [[ "${actual}" != "${expected}" ]]; then
+      nomis::warn "NEXT_PUBLIC_NOMIS_API mismatch (${actual:-unset}). Run ./bin/env-sync to regenerate .env.local."
+    fi
+  fi
+}
+
+check_model
+check_web_env
+
+if [[ "${MODE}" == "proxy" ]]; then
+  nomis::log "Ensuring local llama.cpp server is running"
+  "${LLM_UP}" || nomis::die "llama.cpp server failed to start"
+else
+  nomis::log "MODE=${MODE}, skipping llama.cpp bootstrap"
+fi
+
+nomis::log "Starting API"
+"${API_UP}" || nomis::die "API failed to start"
+
+nomis::log "Starting web"
+"${WEB_UP}" || nomis::die "Web failed to start"
+
+declare -a CHECKS=(
+  "Health live|${API_BASE}/api/health/live"
+  "Health ready|${API_BASE}/api/health/ready"
+  "Health upstream|${API_BASE}/api/health/upstream"
+  "Metrics|${API_BASE}/api/metrics"
+  "LLM models|${LLM_BASE}/models"
+)
+
+green=""
+reset=""
+if command -v tput >/dev/null 2>&1; then
+  green="$(tput setaf 2)"
+  reset="$(tput sgr0)"
+fi
+
+nomis::log "Post-start checks"
+ok_count=0
+for entry in "${CHECKS[@]}"; do
+  IFS='|' read -r label url <<<"${entry}"
+  if response=$(curl -fsS --max-time 5 "${url}" 2>/dev/null); then
+    printf '[nomis-up] %-14s %s\n' "${label}:" "${response}"
+    ok_count=$((ok_count + 1))
+  else
+    printf '[nomis-up] %-14s (failed, see logs)\n' "${label}:"
+  fi
+  IFS=$'\n\t'
+done
+
+printf '%sNomis stack is up!%s\n' "${green}" "${reset}"
+printf 'API   %s\n' "${API_BASE}"
+printf 'WEB   %s\n' "${WEB_BASE}"
+printf 'LLM   %s\n' "${LLM_BASE}"
+printf 'Logs  %s\n' "${LOGS_DIR}"

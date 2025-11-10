@@ -14,18 +14,21 @@ app = base_app
 # Подключаем роутеры
 try:
     from interfaces.routers.memory_routes import router as memory_router
+
     app.include_router(memory_router)
 except Exception:
     pass
 
 try:
     from interfaces.routers.health_routes import router as health_router
+
     app.include_router(health_router)
 except Exception:
     pass
 
 try:
     from interfaces.routers.process_routes import router as process_router
+
     app.include_router(process_router)
 except Exception:
     pass

@@ -1,4 +1,6 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 p = pathlib.Path("interfaces/adapter_webhook.py")
 s = p.read_text(encoding="utf-8")

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 from pathlib import Path
 
 fp = Path("interfaces/nomis_real_service.py")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .architect_grain import ArchitectGrain
 
@@ -18,13 +18,15 @@ class Orchestrator:
         self.persona = self.architect.persona
 
     # ------------------------------------------------------------------
-    def decide_path(self, user_input: str, preferred: Optional[str] = None) -> str:
+    def decide_path(self, user_input: str, preferred: str | None = None) -> str:
         if preferred in {"fast", "heavy"}:
             return preferred
         return self.scheduler.route(user_input, {})
 
     # ------------------------------------------------------------------
-    def talk(self, user_input: str, path: Optional[str] = None, meta: Optional[Dict[str, Any]] = None) -> str:
+    def talk(
+        self, user_input: str, path: str | None = None, meta: dict[str, Any] | None = None
+    ) -> str:
         text = (user_input or "").strip()
         if not text:
             return "Я на связи. Сформулируй задачу."  # consistent fallback
@@ -44,7 +46,7 @@ class Orchestrator:
         return reply
 
     # ------------------------------------------------------------------
-    def _invoke_fast(self, text: str, meta: Dict[str, Any]) -> str:
+    def _invoke_fast(self, text: str, meta: dict[str, Any]) -> str:
         self._persist("user", text, meta)
         try:
             reply = (self.scheduler.fast(text, meta) or "").strip()
@@ -56,7 +58,7 @@ class Orchestrator:
         self._persist("assistant", reply, {"route": "fast"})
         return reply
 
-    def _invoke_heavy(self, text: str, meta: Dict[str, Any]) -> str:
+    def _invoke_heavy(self, text: str, meta: dict[str, Any]) -> str:
         self._persist("user", text, meta)
         try:
             reply = (self.scheduler.heavy(text, meta) or "").strip()
@@ -68,7 +70,7 @@ class Orchestrator:
         self._persist("assistant", reply, {"route": "heavy"})
         return reply
 
-    def _persist(self, role: str, content: str, meta: Optional[Dict[str, Any]] = None) -> None:
+    def _persist(self, role: str, content: str, meta: dict[str, Any] | None = None) -> None:
         try:
             self.architect._persist_entry(role, content, meta)
         except Exception:  # pragma: no cover - persistence best-effort

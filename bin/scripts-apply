@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cd /root/nomis_project
+export LLM_URL="${LLM_URL:-http://127.0.0.1:8011/v1}"
+export AGENT_MODEL="${AGENT_MODEL:-deepseek-coder}"
+export AGENT_MAX_STEPS="${AGENT_MAX_STEPS:-32}"
+export AGENT_ALLOW_ALL=1
+
+goal="$*"
+[ -n "$goal" ] || { echo "usage: bin/scripts-apply '<цель>'"; exit 2; }
+
+prefix=$'Ты — агент по скриптам. Разрешено ПРИМЕНЯТЬ патчи (apply_patch) ТОЛЬКО в каталоге scripts/ и только после вывода diff.\n'\
+$'Сначала покажи unified diff (git diff --no-index), затем примени его, затем покажи git status и git diff --stat.\n'\
+$'Отвечай JSON {\"tool\":...} / {\"final\":...}.'
+
+if [ -x bin/ark-pro ]; then
+  bin/ark-pro "$prefix  Задача: $goal" .
+else
+  echo "⚠️ нужен bin/ark-pro для безопасного применения патчей"; exit 1
+fi

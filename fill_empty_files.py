@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-import os
 import json
+import os
 
 BASE_DIR = "/root/nomis_project"
 REPORT_FILE = os.path.join(BASE_DIR, "file_status_report.json")
+
 
 # Функция для генерации заглушки по типу файла
 def get_placeholder(path):
@@ -21,8 +22,9 @@ def get_placeholder(path):
     else:
         return "# TODO: Generic placeholder\n"
 
+
 # Загружаем текущий отчет
-with open(REPORT_FILE, "r") as f:
+with open(REPORT_FILE) as f:
     report = json.load(f)
 
 # Обходим все файлы

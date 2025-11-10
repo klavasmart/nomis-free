@@ -1,118 +1,16 @@
 nomis_project:
-  root_files:
-    - README.md
-    - Makefile
-    - setup.sh
-    - env-check.sh
-    - bootstrap.sh
-    - prepare_models.sh
-    - post_install.sh
-  config:
-    - bootstrap.yaml
-    - service_config.yaml
-    - thresholds.yaml
   core:
     - persona.yaml
-    - persona.schema.json
-    - persona_meta.json
     - integrity_check.py
     - reflection.py
-    - response_scheduler.py     # orchestrates FastPath / HeavyPath
-    - deepecho.py               # context + tone combiner
-    - emotion_classifier.py
-    - self_training.py
-    - self_audit.py
-    - memory_maintainer.py      # handles SQLite + FAISS access
-  memory:
-    - entries.jsonl
-    - retrieval.sqlite
-    - retrieval_index.faiss
-    - macro_summaries.json
-    - migrations/
-  models:
-    fast_model: {}
-    heavy_model: {}
-    lora:
-      - candidate_YYYYMMDD_x/metadata.json
-      - candidate_YYYYMMDD_x/weights.pt
-      - registry.json
-  cli:
-    - nomisctl
-    - commands/talk.py
-    - commands/respond.py
-    - commands/think.py
-    - commands/reflect.py
-  ui:
-    - tui_dashboard.py
-    - web/ (optional)
-  interfaces:
-    - adapter_telegram.py
-    - adapter_webhook.py
-    - adapter_voice.py
-  infra:
-    - watchdog.py
-    - supervisord.conf
-    - backup/
-    - health_aggregator.py
-  media:
-    - generated/
-    - manifest.json
-    - generator/media_generator.py
-  tests:
-    - unit/
-    - integration/
-    - e2e/
-    - fixtures/golden_prompts.json
-  ci:
-    - github_actions_templates/
-    - local_runner.sh
-  tools:
-    - lora_ab_test.py
-    - load_test.py
-    - reindex_embeddings.py
-  chronicles:
-    - persona_history/
-    - audit_log.md
-    - self_training_reports/
-  observability:
-    - metrics_exporter.py
-    - structured_logging.py
-    - grafana/
-  governance:
-    - roles.yaml
-    - approvals_api.py
-    - audit_review_ui.py
-  security:
-    - keyring/
-    - backups_keys.json
-    - threat_model.md
-  plugins:
-    - sample_plugin.py
-    - plugin_spec.yaml
-  docs:
-    - ARCHITECTURE.md
-    - ROADMAP.md
-    - OPERATIONS.md
-    - API.md
-  translation_engine:
-    models_cache: {}
-    uploads: {}
-    audio: {}
-    training_pool: {}
-    db:
-      - nomis_translation.sqlite
-    src:
-      - asr.py
-      - embeddings.py
-      - faiss_index.py
-      - translate.py
-      - postedit_llm.py
-      - semantic_check.py
-      - tts.py
-      - api.py
-      - telegram_bot.py
-      - self_train_loop.py
-      - train_lora.py
-      - utils.py
-    - config.json
-    - requirements.txt
+  api:
+    - fastapi_app.py
+  ml:
+    - sentiment_model.py
+    - reinforcement_agent.py
+  backtesting:
+    - strategy_runner.py
+  storage:
+    - db_manager.py
+  config:
+    - data_sources.yaml

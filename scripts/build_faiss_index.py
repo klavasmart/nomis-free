@@ -5,7 +5,11 @@ Optional helper: builds a FAISS index from text files in memory/continuum.
 Requires: pip install faiss-cpu sentence-transformers tqdm
 Usage: python3 scripts/build_faiss_index.py --output memory/retrieval_index.faiss
 """
-import argparse, pathlib, sys
+
+import argparse
+import pathlib
+import sys
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -14,9 +18,10 @@ def main():
     try:
         import faiss
         from sentence_transformers import SentenceTransformer
-        from tqdm import tqdm
-    except Exception as e:
-        print("Missing dependencies. Install with: pip install faiss-cpu sentence-transformers tqdm")
+    except Exception:
+        print(
+            "Missing dependencies. Install with: pip install faiss-cpu sentence-transformers tqdm"
+        )
         sys.exit(1)
 
     model = SentenceTransformer("all-MiniLM-L6-v2")
@@ -30,12 +35,14 @@ def main():
 
     embeddings = model.encode(txts, show_progress_bar=True)
     import numpy as np
-    vecs = np.array(embeddings).astype('float32')
+
+    vecs = np.array(embeddings).astype("float32")
     dim = vecs.shape[1]
     index = faiss.IndexFlatL2(dim)
     index.add(vecs)
     faiss.write_index(index, args.output)
     print(f"FAISS index saved to {args.output}. Items indexed: {len(txts)}")
+
 
 if __name__ == "__main__":
     main()

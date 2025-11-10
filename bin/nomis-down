@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+NOMIS_SCRIPT_NAME="nomis-down"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=bin/_nomis-common.sh
+source "${SCRIPT_DIR}/_nomis-common.sh"
+nomis::load_env
+
+SERVICES=(
+  "web|${LOGS_DIR}/web.pid|npm run dev"
+  "api|${LOGS_DIR}/api.pid|uvicorn app.main:app"
+  "llm|${LOGS_DIR}/llm.pid|llama_cpp.server"
+)
+
+for entry in "${SERVICES[@]}"; do
+  IFS='|' read -r name pid_file pattern <<<"${entry}"
+  nomis::stop_pid_file "${name}" "${pid_file}" || true
+  if [[ -n "${pattern}" ]]; then
+    pkill -f "${pattern}" >/dev/null 2>&1 || true
+  fi
+  IFS=$'\n\t'
+done
+
+rm -f "${LOGS_DIR}"/*.pid 2>/dev/null || true
+nomis::log "Nomis stack is down."

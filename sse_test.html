@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<h3>SSE test</h3>
+<script>
+const es = new EventSource('http://127.0.0.1:8000/process/sse?demo=1');
+es.onmessage = (e) => console.log('data:', e.data);
+es.addEventListener('end',    (e) => console.log('END:', e.data));
+es.addEventListener('error',  (e) => console.log('ERR:', e));
+</script>

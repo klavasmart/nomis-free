@@ -1,6 +1,9 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
+
 ap = pathlib.Path("interfaces/adapter_webhook.py")
-s  = ap.read_text(encoding="utf-8")
+s = ap.read_text(encoding="utf-8")
 
 # импорт StreamingResponse
 if "from starlette.responses import StreamingResponse" not in s:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$PWD/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LLAMA_DIR="$ROOT/llama.cpp"
 mkdir -p "$LLAMA_DIR/build"
 cd "$LLAMA_DIR/build"

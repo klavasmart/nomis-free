@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+REAL_PY="${PY_SAFE_REAL:-/root/nomis_project/venv/bin/python}"
+
+in_tmp="$(mktemp)"; out_tmp="$(mktemp)"
+trap 'rm -f "$in_tmp" "$out_tmp"' EXIT
+
+# Читаем входной Python-код
+cat > "$in_tmp"
+
+# Мини-переписчик: вырезает "re" из "from pathlib import ..." и добавляет отдельный "import re"
+"$REAL_PY" - "$in_tmp" "$out_tmp" <<'PY'
+import sys, re
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src, 'r', encoding='utf-8', errors='ignore').read()
+
+out_lines = []
+for line in s.splitlines(True):
+    # ловим строки вида: from pathlib import Path, re as _re, PurePath  # comment
+    import re as _re
+    m = _re.match(r'^(\s*)from\s+pathlib\s+import\s+([^\n#]+)(.*)$', line)
+    if not m:
+        out_lines.append(line); continue
+    lead, names, tail = m.groups()
+
+    # отделяем хвостовой комментарий
+    names_no_cmt, *c = names.split('#', 1)
+    parts = [x.strip() for x in names_no_cmt.split(',') if x.strip()]
+
+    others, re_alias = [], None
+    for it in parts:
+        m2 = _re.match(r'^re(?:\s+as\s+([A-Za-z_]\w*))?$', it)
+        if m2: re_alias = m2.group(1) or 're'
+        else:  others.append(it)
+
+    wrote = False
+    if others:
+        out_lines.append(f"{lead}from pathlib import {', '.join(others)}")
+        if c: out_lines.append(f"  # {c[0].rstrip()}")
+        out_lines.append("\n")
+        wrote = True
+
+    if re_alias:
+        out_lines.append(f"{lead}import re" + ("" if re_alias=='re' else f" as {re_alias}") + "\n")
+        wrote = True
+
+    if not wrote:
+        out_lines.append(line)
+
+with open(dst, 'w', encoding='utf-8') as f:
+    f.writelines(out_lines)
+PY
+
+# Запускаем реальный Python на исправлённом коде
+exec "$REAL_PY" - < "$out_tmp"

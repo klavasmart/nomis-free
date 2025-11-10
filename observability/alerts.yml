@@ -1,0 +1,29 @@
+groups:
+  - name: nomis.rules
+    rules:
+      - alert: NomisDegraded
+        expr: nomis_ready_degraded > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nomis degraded mode"
+          description: "nomis_ready_degraded is > 0 for more than 5 minutes."
+
+      - alert: ArkStepErrors
+        expr: rate(nomis_agent_steps_total{status="err"}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ark step error rate > 5%"
+          description: "Ark agent steps with status=err exceed 5% over the last 5 minutes."
+
+      - alert: FAISSLag
+        expr: nomis_faiss_lag_entries > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "FAISS lag detected"
+          description: "nomis_faiss_lag_entries has been > 0 for more than 10 minutes."

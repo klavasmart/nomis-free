@@ -1,9 +1,12 @@
 # core/config.py
 from __future__ import annotations
-from typing import Any, Dict, Iterator, List
-import os
+
+import hashlib
 import json
+import os
 import pathlib
+from collections.abc import Iterator
+from typing import Any
 
 # ---- optional YAML ----------------------------------------------------------
 try:
@@ -14,13 +17,15 @@ except Exception:  # pragma: no cover - optional dependency
 # ---- roots & helpers --------------------------------------------------------
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
+
 def _read_text(p: pathlib.Path) -> str:
     try:
         return p.read_text(encoding="utf-8")
     except Exception:
         return ""
 
-def _read_yaml_or_json(p: pathlib.Path) -> Dict[str, Any]:
+
+def _read_yaml_or_json(p: pathlib.Path) -> dict[str, Any]:
     if not p.exists():
         return {}
     text = _read_text(p)
@@ -39,12 +44,14 @@ def _read_yaml_or_json(p: pathlib.Path) -> Dict[str, Any]:
     except Exception:
         return {}
 
+
 def _env_bool(name: str, default: bool) -> bool:
     v = os.getenv(name)
     if v is None:
         return default
     v = v.strip().lower()
     return v in ("1", "true", "yes", "on")
+
 
 def _env_int(name: str, default: int) -> int:
     v = os.getenv(name)
@@ -55,6 +62,7 @@ def _env_int(name: str, default: int) -> int:
     except Exception:
         return default
 
+
 def _env_float(name: str, default: float) -> float:
     v = os.getenv(name)
     if v is None or not v.strip():
@@ -64,12 +72,14 @@ def _env_float(name: str, default: float) -> float:
     except Exception:
         return default
 
-def _env_list(name: str, default: List[str]) -> List[str]:
+
+def _env_list(name: str, default: list[str]) -> list[str]:
     v = os.getenv(name)
     if v is None or not v.strip():
         return default
     parts = [x.strip() for x in v.split(",")]
     return [x for x in parts if x]
+
 
 def _abspath(rel: str | os.PathLike[str]) -> str:
     p = pathlib.Path(rel)
@@ -77,9 +87,11 @@ def _abspath(rel: str | os.PathLike[str]) -> str:
         p = ROOT / p
     return str(p)
 
+
 # ---- streaming wrapper (как было) ------------------------------------------
 class StreamingLLMResponse:
     """Небольшая обёртка над генератором токенов/фрагментов."""
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         stream: Any = None
         if args:
@@ -95,8 +107,9 @@ class StreamingLLMResponse:
         iterator = stream() if callable(stream) else stream
         return iter(iterator)
 
+
 # ---- public loaders ---------------------------------------------------------
-def load_service_config() -> Dict[str, Any]:
+def load_service_config() -> dict[str, Any]:
     """
     Истина:
       - config/service_config.yaml:
@@ -122,9 +135,12 @@ def load_service_config() -> Dict[str, Any]:
 
     # SSE-настройки (используются веб-слоем, но отдаём тут для /core/status)
     sse = dict(cfg.get("sse") or {})
-    sse_min_emit = _env_int("NOMIS_SSE_MIN_EMIT_CHARS", int(sse.get("min_emit_chars") or 80))
-    sse_max_lat  = _env_float("NOMIS_SSE_MAX_LATENCY", float(sse.get("max_latency") or 0.35))
-    sse_strip    = _env_bool("NOMIS_SSE_STRIP_TAGS", bool(sse.get("strip_tags") or True))
+    sse_min_emit = _env_int("NOMIS_SSE_MIN_EMIT_CHARS",
+                            int(sse.get("min_emit_chars") or 80))
+    sse_max_lat = _env_float("NOMIS_SSE_MAX_LATENCY",
+                             float(sse.get("max_latency") or 0.35))
+    sse_strip = _env_bool("NOMIS_SSE_STRIP_TAGS",
+                          bool(sse.get("strip_tags") or True))
 
     # пути (для удобной диагностики)
     paths = {
@@ -153,7 +169,8 @@ def load_service_config() -> Dict[str, Any]:
     }
     return out
 
-def load_thresholds() -> Dict[str, Any]:
+
+def load_thresholds() -> dict[str, Any]:
     """
     Читает config/thresholds.yaml и применяет ENV-override.
     Поддерживаемые ENV:
@@ -171,20 +188,23 @@ def load_thresholds() -> Dict[str, Any]:
     # defaults (разумные)
     fast_path_max_chars = int(th.get("fast_path_max_chars") or 64)
     force_heavy_min_len = int(th.get("force_heavy_min_len") or 120)
-    search_top_k        = int(th.get("search_top_k") or 5)
-    rag_context_chars   = int(th.get("rag_context_chars") or 1200)
-    max_hit_chars       = int(th.get("max_hit_chars") or 300)
-    max_context_items   = int(th.get("max_context_items") or 3)
-    heavy_keywords      = list(th.get("heavy_keywords") or [])
+    search_top_k = int(th.get("search_top_k") or 5)
+    rag_context_chars = int(th.get("rag_context_chars") or 1200)
+    max_hit_chars = int(th.get("max_hit_chars") or 300)
+    max_context_items = int(th.get("max_context_items") or 3)
+    heavy_keywords = list(th.get("heavy_keywords") or [])
 
     # ENV overrides
-    fast_path_max_chars = _env_int("NOMIS_FAST_PATH_MAX_CHARS", fast_path_max_chars)
-    force_heavy_min_len = _env_int("NOMIS_FORCE_HEAVY_MIN_LEN", force_heavy_min_len)
-    search_top_k        = _env_int("NOMIS_SEARCH_TOP_K",       search_top_k)
-    rag_context_chars   = _env_int("NOMIS_RAG_CONTEXT_CHARS",  rag_context_chars)
-    max_hit_chars       = _env_int("NOMIS_MAX_HIT_CHARS",      max_hit_chars)
-    max_context_items   = _env_int("NOMIS_MAX_CONTEXT_ITEMS",  max_context_items)
-    force_heavy         = _env_bool("NOMIS_FORCE_HEAVY", bool(th.get("force_heavy") or False))
+    fast_path_max_chars = _env_int(
+        "NOMIS_FAST_PATH_MAX_CHARS", fast_path_max_chars)
+    force_heavy_min_len = _env_int(
+        "NOMIS_FORCE_HEAVY_MIN_LEN", force_heavy_min_len)
+    search_top_k = _env_int("NOMIS_SEARCH_TOP_K", search_top_k)
+    rag_context_chars = _env_int("NOMIS_RAG_CONTEXT_CHARS", rag_context_chars)
+    max_hit_chars = _env_int("NOMIS_MAX_HIT_CHARS", max_hit_chars)
+    max_context_items = _env_int("NOMIS_MAX_CONTEXT_ITEMS", max_context_items)
+    force_heavy = _env_bool("NOMIS_FORCE_HEAVY", bool(
+        th.get("force_heavy") or False))
 
     extra_keywords = _env_list("NOMIS_HEAVY_KEYWORDS", [])
     if extra_keywords:
@@ -202,15 +222,16 @@ def load_thresholds() -> Dict[str, Any]:
     return {
         "fast_path_max_chars": fast_path_max_chars,
         "force_heavy_min_len": force_heavy_min_len,
-        "search_top_k":        search_top_k,
-        "rag_context_chars":   rag_context_chars,
-        "max_hit_chars":       max_hit_chars,
-        "max_context_items":   max_context_items,
-        "heavy_keywords":      heavy_keywords,
-        "force_heavy":         force_heavy,
+        "search_top_k": search_top_k,
+        "rag_context_chars": rag_context_chars,
+        "max_hit_chars": max_hit_chars,
+        "max_context_items": max_context_items,
+        "heavy_keywords": heavy_keywords,
+        "force_heavy": force_heavy,
     }
 
-def load_persona() -> Dict[str, Any]:
+
+def load_persona() -> dict[str, Any]:
     """
     Предпочитаем YAML-персону (как в спецификации), фолбэк — persona_meta.json.
     """
@@ -234,3 +255,55 @@ def load_persona() -> Dict[str, Any]:
             },
             "style": {"tone": "calm", "lang": "ru"},
         }
+
+
+def load_persona_meta() -> dict[str, Any]:
+    meta_p = ROOT / "core" / "persona_meta.json"
+    try:
+        return json.loads(meta_p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def compute_persona_checksum() -> str:
+    yml = ROOT / "core" / "persona.yaml"
+    if not yml.exists():
+        return ""
+    raw = _read_text(yml)
+    if not raw:
+        return ""
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"sha256:{digest}"
+
+
+def validate_persona_struct(persona: dict[str, Any]) -> tuple[bool, str]:
+    if not isinstance(persona, dict) or not persona:
+        return False, "persona payload is empty"
+
+    style = persona.get("style")
+    if not isinstance(style, dict):
+        return False, "style section missing"
+    guardrails = style.get("guardrails") or style.get("guardrail")
+    if not guardrails or not str(guardrails).strip():
+        return False, "style.guardrails is required"
+    tone = style.get("tone")
+    language = style.get("language") or style.get("lang")
+    if not tone or not language:
+        return False, "style.tone and style.language are required"
+
+    directives = persona.get("directives")
+    if not isinstance(directives, list) or not directives:
+        return False, "directives list is required"
+    has_anti_echo = any(
+        isinstance(item, str) and (
+            "echo" in item.lower() or "эхо" in item.lower())
+        for item in directives
+    )
+    if not has_anti_echo:
+        return False, "directives must include anti-echo guidance"
+
+    memory_hints = persona.get("memory_hints")
+    if not isinstance(memory_hints, dict) or not memory_hints:
+        return False, "memory_hints section missing"
+
+    return True, "ok"

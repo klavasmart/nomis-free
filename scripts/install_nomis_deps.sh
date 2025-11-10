@@ -1,113 +1,66 @@
 #!/usr/bin/env bash
+# Installs system packages and bootstraps the Nomis Python environment.
+# Usage: ./scripts/install_nomis_deps.sh [PATH_TO_REPO]
+
 set -euo pipefail
 
-# Путь проекта
-ROOT="$HOME/nomis_project"
-VENV="$ROOT/venv"
-SCRIPTS_DIR="$ROOT/scripts"
-
-echo "=== Nomis deps installer ==="
-echo "Project root: $ROOT"
-echo
-
-# 0) проверка наличия sudo (WSL/Ubuntu)
-if ! command -v sudo >/dev/null 2>&1; then
-  echo "Warning: sudo not found; running as current user. If permissions error occurs, re-run with sudo."
+ROOT_ARG="${1:-}"
+if [[ -n "$ROOT_ARG" ]]; then
+  ROOT="$(cd "$ROOT_ARG" && pwd)"
+else
+  ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fi
 
-echo "1) apt: update && install build deps (may ask password)..."
-sudo apt update
-sudo apt install -y build-essential cmake git wget curl pkg-config \
-    python3-venv python3-pip python3-dev python3-setuptools \
+if [[ ! -d "$ROOT" ]]; then
+  echo "Repository root not found: $ROOT" >&2
+  exit 1
+fi
+
+VENV_DIR="${VENV_DIR:-$ROOT/venv}"
+REQUIREMENTS_FILE="${REQUIREMENTS_FILE:-$ROOT/requirements.txt}"
+
+printf '==> Nomis dependency installer\nRoot: %s\nVenv: %s\n\n' "$ROOT" "$VENV_DIR"
+
+if command -v sudo >/dev/null 2>&1 && command -v apt >/dev/null 2>&1; then
+  echo "==> Installing system packages via apt"
+  sudo apt update
+  sudo apt install -y \
+    build-essential cmake git pkg-config curl wget \
+    python3 python3-venv python3-dev python3-pip python3-setuptools \
     libffi-dev libssl-dev libopenblas-dev liblapack-dev libomp-dev \
     libsndfile1-dev libasound2-dev libpulse-dev portaudio19-dev \
     libcurl4-openssl-dev
+else
+  echo "[warn] Skipping apt install (sudo/apt unavailable)"
+fi
 
-echo
-echo "2) create venv if missing: $VENV"
+echo "==> Preparing virtual environment"
 mkdir -p "$ROOT"
-if [ ! -d "$VENV" ]; then
-  python3 -m venv "$VENV"
-  echo "Virtualenv created at $VENV"
+if [[ ! -d "$VENV_DIR" ]]; then
+  python3 -m venv "$VENV_DIR"
+  echo "created $VENV_DIR"
 else
-  echo "Virtualenv already exists: $VENV"
+  echo "venv already exists"
 fi
-
-# Activate venv (for script)
 # shellcheck source=/dev/null
-source "$VENV/bin/activate"
+source "$VENV_DIR/bin/activate"
 
-echo
-echo "3) upgrade pip / setuptools / wheel"
-pip install --upgrade pip setuptools wheel
+pip install --upgrade pip setuptools wheel >/dev/null
 
-echo
-echo "4) install core Python packages"
-# Core: fastapi / uvicorn / requests / pydantic etc.
-pip install fastapi "uvicorn[standard]" requests pydantic python-multipart jinja2
-
-echo
-echo "5) NLP / model helpers (transformers, safetensors, huggingface-hub, sentence-transformers)"
-pip install transformers safetensors huggingface-hub "sentence-transformers"
-
-echo
-echo "6) embeddings / DB / vector search (optional but recommended)"
-read -r -p "Install faiss-cpu and chromadb (recommended for RAG)? [y/N] " INSTALL_VECT
-if [[ "${INSTALL_VECT:-N}" =~ ^[Yy]$ ]]; then
-  pip install faiss-cpu chromadb
+if [[ -f "$REQUIREMENTS_FILE" ]]; then
+  echo "==> Installing Python requirements from $(basename "$REQUIREMENTS_FILE")"
+  pip install -r "$REQUIREMENTS_FILE"
 else
-  echo "Skipping faiss-cpu & chromadb"
+  echo "==> Installing baseline Python packages"
+  pip install fastapi "uvicorn[standard]" httpx pydantic python-multipart \
+    sentence-transformers faiss-cpu llama-cpp-python >/dev/null
 fi
 
-echo
-echo "7) audio: vosk, sounddevice, pyttsx3 (TTS), soundfile"
-pip install vosk sounddevice pyttsx3 soundfile
-
-echo
-echo "8) optional: llama-cpp-python (python bindings to llama.cpp) — needs cmake + build tools"
-read -r -p "Install llama-cpp-python (may compile locally)? [y/N] " INSTALL_LCPP
-if [[ "${INSTALL_LCPP:-N}" =~ ^[Yy]$ ]]; then
-  pip install "llama-cpp-python"
+echo "==> Running bootstrap script"
+if [[ -x "$ROOT/bootstrap.sh" ]]; then
+  "$ROOT/bootstrap.sh"
 else
-  echo "Skipping llama-cpp-python"
+  echo "[warn] bootstrap.sh not executable or missing; skipped"
 fi
 
-echo
-echo "9) PyTorch (CPU wheels) — optional but often required for transformers' backend"
-read -r -p "Install PyTorch CPU wheels via official index (recommended if you need PyTorch)? [y/N] " INSTALL_TORCH
-if [[ "${INSTALL_TORCH:-N}" =~ ^[Yy]$ ]]; then
-  echo "Installing PyTorch (CPU) — this can take time and disk space..."
-  pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision torchaudio
-else
-  echo "Skipping PyTorch installation"
-fi
-
-echo
-echo "10) handy CLI tools"
-pip install black isort pre-commit
-
-echo
-echo "11) post-install: create convenient activate script"
-ACTIVATE_HELPER="$ROOT/activate_nomis.sh"
-cat > "$ACTIVATE_HELPER" <<'SH'
-#!/usr/bin/env bash
-# quick helper: cd to project + activate venv
-cd "$HOME/nomis_project" || exit 1
-# shellcheck disable=SC1090
-source "$HOME/nomis_project/venv/bin/activate"
-PS1="\[\e[1;36m\](nomis) \[\e[1;33m\]\u@\h\[\e[0;32m\]:\w\[\e[0m\]\$ "
-export PS1
-echo "Activated Nomis venv and changed to $(pwd)"
-SH
-chmod +x "$ACTIVATE_HELPER"
-
-echo
-echo "All done. To start working:"
-echo "  source $ACTIVATE_HELPER"
-echo "or"
-echo "  source $VENV/bin/activate && cd $ROOT"
-echo
-echo "Notes:"
-echo " - If you plan to build llama.cpp, cmake and libcurl4-openssl-dev are already installed."
-echo " - Installing PyTorch/faiss may consume a lot of disk space. Cancel if you have constraints."
-echo " - You can create separate venvs for jan / memory_engine / agent / voice if you want isolation."
+echo "==> Done"

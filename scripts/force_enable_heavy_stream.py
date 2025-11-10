@@ -1,8 +1,9 @@
-import pathlib, textwrap, importlib, sys
+import pathlib
+import textwrap
 
 root = pathlib.Path(__file__).resolve().parents[1]
-fp   = root / "core" / "response_scheduler.py"
-s    = fp.read_text(encoding="utf-8").rstrip()
+fp = root / "core" / "response_scheduler.py"
+s = fp.read_text(encoding="utf-8").rstrip()
 
 patch = textwrap.dedent("""
 # ====== MONKEY-PATCH BEGIN (heavy_stream) ======
@@ -69,7 +70,8 @@ if "MONKEY-PATCH BEGIN (heavy_stream)" not in s:
     print("[ok] patch appended into core/response_scheduler.py")
 else:
     # даже если уже есть — перезапишем хвост на всякий случай
-    head = s.split("# ====== MONKEY-PATCH BEGIN (heavy_stream) ======", 1)[0].rstrip()
+    head = s.split(
+        "# ====== MONKEY-PATCH BEGIN (heavy_stream) ======", 1)[0].rstrip()
     s = head + "\n\n" + patch
     fp.write_text(s, encoding="utf-8")
     print("[ok] patch refreshed in core/response_scheduler.py")

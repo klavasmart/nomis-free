@@ -1,0 +1,47 @@
+genetic_code:
+  learning_rate: adaptive
+  memory_consolidation: continuous
+  architecture_mutation: gated
+  mutation_policy:
+    allow:
+      - routing_thresholds
+      - retriever_weights
+      - prompt_templates
+    deny:
+      - secrets
+      - network_policy
+      - data_retention_days
+  rollout:
+    canary_percent: 10
+    abort_on:
+      - fitness_drop_gt_10pct
+      - memory_incoherence_gt_15pct
+self_awareness:
+  enabled: true
+  proxies:
+    - consistency_score
+    - memory_coherence
+    - review_depth
+archetype_weights:
+  nomis: 0.6
+  loki: 0.2
+  coder: 0.2
+layers:
+  base:
+    temperature: 0.65
+    max_tokens: 512
+    summary_interval: 6
+    style: "Ответь коротко и по делу."
+  reflective:
+    temperature: 0.45
+    max_tokens: 768
+    summary_interval: 3
+    style: "Проанализируй глубоко, предложи альтернативы."
+meta:
+  lineage_log: memory/lineage.jsonl
+  health_report_dir: logs/health
+nervous_system:
+  event_buffer: 128
+  default_listeners:
+    - reflection.completed
+    - mutation.applied

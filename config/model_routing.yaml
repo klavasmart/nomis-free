@@ -1,0 +1,10 @@
+default: nomis
+routes:
+  code_generation: coder
+  code_refactor: coder
+  test_authoring: coder
+  patch_apply: coder
+  general_reasoning: nomis
+endpoints:
+  nomis:  http://127.0.0.1:8010/v1
+  coder:  http://127.0.0.1:8011/v1

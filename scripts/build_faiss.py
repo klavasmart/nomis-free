@@ -1,7 +1,9 @@
 # scripts/build_faiss.py
-from core.memory_maintainer import MemoryMaintainer
-from core.faiss_indexer import FaissIndexer  # предположим, ты сделал обертку
 import os
+
+from core.faiss_indexer import FaissIndexer  # предположим, ты сделал обертку
+
+from core.memory_maintainer import MemoryMaintainer
 
 memory = MemoryMaintainer()
 entries = memory.all_entries()  # или аналогичный метод

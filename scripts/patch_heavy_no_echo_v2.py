@@ -1,14 +1,17 @@
-import pathlib, textwrap
+import pathlib
+import textwrap
 
 p = pathlib.Path("core/response_scheduler.py")
 s = p.read_text(encoding="utf-8")
 orig = s
 
 start = s.find("def heavy(self, text: str, meta: Dict[str, Any]) -> str:")
-end   = s.find("\n    def heavy_stream(", start)  # следующий метод в файле
+end = s.find("\n    def heavy_stream(", start)  # следующий метод в файле
 
 if start == -1 or end == -1:
-    raise SystemExit("[!] не удалось найти границы heavy() — проверь файл core/response_scheduler.py")
+    raise SystemExit(
+        "[!] не удалось найти границы heavy() — проверь файл core/response_scheduler.py"
+    )
 
 new_heavy = textwrap.dedent("""
 def heavy(self, text: str, meta: Dict[str, Any]) -> str:

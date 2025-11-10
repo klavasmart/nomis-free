@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 # embedding_worker.py — генерация embeddings и FAISS index
-import os, sqlite3, faiss, pickle
+import os
+import pickle
+import sqlite3
+
+import faiss
 from sentence_transformers import SentenceTransformer
 
 DB = os.path.expanduser("~/nomis_project/memory_engine/storage.db")
 EMB_FILE = os.path.expanduser("~/nomis_project/memory_engine/faiss_index.pkl")
 
-model = SentenceTransformer('all-MiniLM-L6-v2')
+model = SentenceTransformer("all-MiniLM-L6-v2")
 index = faiss.IndexFlatL2(384)  # размер embedding
+
 
 def fetch_texts():
     if not os.path.exists(DB):
@@ -19,6 +24,7 @@ def fetch_texts():
     conn.close()
     return rows
 
+
 def build_index():
     texts = fetch_texts()
     if not texts:
@@ -29,6 +35,7 @@ def build_index():
     with open(EMB_FILE, "wb") as f:
         pickle.dump((index, ids), f)
     print("FAISS index updated.")
+
 
 if __name__ == "__main__":
     build_index()

@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import 'highlight.js/styles/atom-one-dark.css';
+
+:root {
+  color-scheme: light dark;
+}
+
+html, body {
+  height: 100%;
+  background-color: #0b101e;
+}

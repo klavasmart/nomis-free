@@ -1,5 +1,6 @@
 # /root/nomis_project/core/self_audit.py — продвинутый шаблон модуля Nomis (core)
 
+
 class Self_audit:
     def __init__(self):
         print("Инициализация Self_audit (core)")

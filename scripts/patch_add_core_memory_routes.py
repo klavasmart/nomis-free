@@ -1,4 +1,6 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
 
 p = pathlib.Path("interfaces/adapter_webhook.py")
 s = p.read_text(encoding="utf-8")
@@ -6,21 +8,32 @@ orig = s
 
 # 1) FastAPI/APIRouter импорт вверху
 if not re.search(r"^from\s+fastapi\s+import\s+FastAPI,\s*APIRouter", s, flags=re.M):
-    s = re.sub(r"^(.*?)(?=\S)", r"from fastapi import FastAPI, APIRouter\n\1", s, count=1, flags=re.S)
+    s = re.sub(
+        r"^(.*?)(?=\S)", r"from fastapi import FastAPI, APIRouter\n\1", s, count=1, flags=re.S
+    )
 
 # 2) app = FastAPI() (если вдруг нет)
 if "app = FastAPI()" not in s:
-    s = re.sub(r"from fastapi import FastAPI, APIRouter\s*\n", r"from fastapi import FastAPI, APIRouter\napp = FastAPI()\n", s, count=1)
+    s = re.sub(
+        r"from fastapi import FastAPI, APIRouter\s*\n",
+        r"from fastapi import FastAPI, APIRouter\napp = FastAPI()\n",
+        s,
+        count=1,
+    )
+
 
 # 3) Заводим core_router и memory_router рядом со health_router
 def ensure_router(name: str) -> str:
     nonlocal s
-    if re.search(rf"^\s*{name}\s*=\s*APIRouter\(\)", s, flags=re.M): return s
+    if re.search(rf"^\s*{name}\s*=\s*APIRouter\(\)", s, flags=re.M):
+        return s
     # после первого health_router=APIRouter() либо сразу после импортов
     m = re.search(r"^\s*health_router\s*=\s*APIRouter\(\)\s*$", s, flags=re.M)
-    ins_at = m.end() if m else re.search(r"^app\s*=\s*FastAPI\(\)\s*$", s, flags=re.M).end()
+    ins_at = m.end() if m else re.search(
+        r"^app\s*=\s*FastAPI\(\)\s*$", s, flags=re.M).end()
     s = s[:ins_at] + f"\n{name} = APIRouter()\n" + s[ins_at:]
     return s
+
 
 for r in ("core_router", "memory_router"):
     s = ensure_router(r)
@@ -83,11 +96,14 @@ if "/memory/health" not in s:
         return {"ok": ok, **res}
     """)
 
+
 # 5) Убедимся, что все роутеры подключены в самом конце
 def ensure_include(name: str):
     global s
-    if re.search(rf"app\.include_router\(\s*{name}\s*\)", s): return
+    if re.search(rf"app\.include_router\(\s*{name}\s*\)", s):
+        return
     s = s.rstrip() + f"\n\napp.include_router({name})\n"
+
 
 for r in ("health_router", "core_router", "memory_router"):
     ensure_include(r)

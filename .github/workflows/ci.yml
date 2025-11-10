@@ -1,0 +1,152 @@
+name: ci
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  docs-check-lite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install tooling
+        run: python -m pip install -U pip
+      - name: README AST check
+        run: python scripts/readme_check.py
+
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements*.txt') }}
+      - name: Install deps
+        run: |
+          python -m pip install -U pip
+          pip install -r apps/api/requirements.txt ruff pytest pytest-timeout
+      - name: Python lint & tests
+        env:
+          MODE: embedded
+          READINESS_MODE: light
+          READINESS_DB_TIMEOUT_MS: 100
+          APP_ENABLE_OBS_MW: '0'
+        run: |
+          ruff check apps/api
+          pytest -q apps/api/tests
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('apps/web/package-lock.json') }}
+      - name: Install & build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+
+  e2e:
+    needs: [lint-test, web-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Python deps
+        run: |
+          python -m pip install -U pip
+          pip install -r apps/api/requirements.txt httpx anyio
+      - name: Install web deps
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps
+      - name: Start API (embedded)
+        env:
+          MODE: embedded
+          API_HOST: 127.0.0.1
+          API_PORT: 8081
+          READINESS_MODE: light
+          READINESS_DB_TIMEOUT_MS: 100
+        run: |
+          nohup python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8081 > api.log 2>&1 &
+          echo $! > api.pid
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8081/api/health/ready && break || sleep 1; done
+      - name: Start web server
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_NOMIS_API: http://127.0.0.1:8081
+        run: |
+          nohup npm run start -- --hostname 127.0.0.1 --port 3000 > web.log 2>&1 &
+          echo $! > web.pid
+          sleep 5
+      - name: Run Playwright smoke
+        working-directory: apps/web
+        env:
+          NOMIS_API: http://127.0.0.1:8081
+          NOMIS_WEB: http://127.0.0.1:3000
+        run: npm run test:e2e
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            api.log
+            apps/web/web.log
+      - name: Stop services
+        if: always()
+        run: |
+          if [ -f api.pid ]; then kill $(cat api.pid) || true; fi
+          if [ -f apps/web/web.pid ]; then kill $(cat apps/web/web.pid) || true; fi
+
+  docker-build:
+    needs: [lint-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Login to registry
+        if: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/api
+          push: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+          tags: ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/nomis-api:${{ github.sha }}
+      - name: Build Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/web
+          push: ${{ secrets.DOCKERHUB_USERNAME && secrets.DOCKERHUB_TOKEN }}
+          tags: ${{ secrets.DOCKERHUB_USERNAME || 'local' }}/nomis-web:${{ github.sha }}

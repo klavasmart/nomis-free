@@ -1,8 +1,10 @@
-import pathlib, re
+import pathlib
+import re
 
 p = pathlib.Path("interfaces/adapter_webhook.py")
 s = p.read_text(encoding="utf-8")
 orig = s
+
 
 # 1) убедимся, что импорты есть (requests, yaml, pathlib)
 def ensure_import(s: str, name: str) -> str:
@@ -19,7 +21,8 @@ def ensure_import(s: str, name: str) -> str:
     lines.insert(idx, f"import {name}\n")
     return "".join(lines)
 
-for mod in ("requests","yaml","pathlib"):
+
+for mod in ("requests", "yaml", "pathlib"):
     s = ensure_import(s, mod)
 
 # 2) блок хелперов
@@ -59,7 +62,7 @@ if "def llm_quick_ping(" not in s:
     # вставим helpers прямо перед определением /models/health (если есть), иначе в конец
     m = re.search(r"@health_router\.get\([\"']/models/health[\"']\)", s)
     if m:
-        s = s[:m.start()] + helpers + "\n" + s[m.start():]
+        s = s[: m.start()] + helpers + "\n" + s[m.start() :]
     else:
         s = s.rstrip() + "\n\n" + helpers + "\n"
 

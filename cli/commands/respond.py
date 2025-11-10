@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Optional
 
 import click
 
@@ -54,7 +53,7 @@ def main(text: tuple[str, ...], path: str, meta: str, quiet: bool) -> None:
 
     orch = Orchestrator()
 
-    route_hint: Optional[str] = None
+    route_hint: str | None = None
     if path != "auto":
         route_hint = path.lower()
     reply = orch.talk(message, path=route_hint, meta=meta_dict)

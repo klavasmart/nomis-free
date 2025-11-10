@@ -5,3 +5,17 @@ models/*
 !.gitkeep
 .env
 infra/backup/
+
+memory/backups/
+memory/session_active.txt
+memory/self_audit_last.txt
+memory/condensed_history.jsonl
+memory/todos.json
+memory/backup_manual_*.tar
+memory/backup_manifest.json
+node_modules
+.next
+out
+playwright-report
+test-results
+.playwright-cache

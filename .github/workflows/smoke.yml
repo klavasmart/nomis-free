@@ -1,0 +1,23 @@
+name: smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build compose
+        run: docker compose build
+      - name: Up
+        run: docker compose up -d
+      - name: Health
+        run: |
+          for i in {1..30}; do curl -fsS http://localhost:8081/api/health/ready && break || sleep 1; done
+          curl -fsS http://localhost:8081/api/health/upstream | jq . || true
+      - name: Down
+        if: always()
+        run: docker compose down

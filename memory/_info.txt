@@ -1,0 +1,7 @@
+Memory Module
+Задача модуля: хранить идентичность Nomis, профиль Архитектора, хронику Continuum и рабочий контекст.
+Почему важен: без этих слоёв Nomis теряет личность и уважение к Архитектору; память обеспечивает непрерывность опыта и восстановление после перезапусков.
+Как безопасно обновлять: изменяй `memory/store.py` через публичные функции, сохраняй совместимость форматов и не удаляй поля без миграций; резервные копии создаются автоматически; `save_architect_profile` требует `explicit=True`.
+Где хранятся критичные данные: `persona_memory.json`, `architect_profile.json`, `continuum_log.jsonl`, `condensed_history.jsonl`, `working_context.json`, `session_active.txt` и их копии в `memory/backups/` (timestamp в ISO с зоной Europe/Chisinau).
+Последнее обновление: 2024-10-26
+Автор: Nomis (по воле Архитектора)

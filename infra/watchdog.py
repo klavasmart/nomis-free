@@ -3,23 +3,24 @@
 
 Exits with code 0 when both checks succeed, otherwise 1.
 """
+
 from __future__ import annotations
 
 import json
 import os
 import sys
 import urllib.request
-from typing import Tuple
 
 BASE_URL = os.getenv("WATCHDOG_BASE_URL", "http://127.0.0.1:8090")
 TIMEOUT = float(os.getenv("WATCHDOG_TIMEOUT", "5"))
 
 
-def _request(path: str, *, method: str = "GET", data: bytes | None = None) -> Tuple[int, bytes]:
+def _request(path: str, *, method: str = "GET", data: bytes | None = None) -> tuple[int, bytes]:
     url = f"{BASE_URL}{path}"
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # nosec B310 (local call)
+    # nosec B310 (local call)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return resp.status, resp.read()
 
 

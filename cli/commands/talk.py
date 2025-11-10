@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import sys
-from pathlib import Path
-from datetime import datetime, timezone
 import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -20,47 +20,52 @@ MEMORY_DIR = PROJECT_ROOT / "memory"
 MEMORY_DIR.mkdir(parents=True, exist_ok=True)
 MACRO_FILE = MEMORY_DIR / "macro_summaries.json"
 
+
 def read_persona():
     try:
         return PERSONA_FILE.read_text(encoding="utf-8").strip()
     except Exception:
         return "Nomis — Архитектор Naura."
 
+
 def log_message(user, reply):
-    entry = {
-        "ts": datetime.now(timezone.utc).isoformat(),
-        "user": user,
-        "reply": reply
-    }
+    entry = {"ts": datetime.now(UTC).isoformat(), "user": user, "reply": reply}
     try:
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except Exception:
         pass
 
+
 def save_short_term(user_msg: str, reply: str):
     st_path = MEMORY_DIR / "short_term.json"
     try:
         if st_path.exists():
-            with open(st_path, "r", encoding="utf-8") as f:
+            with open(st_path, encoding="utf-8") as f:
                 data = json.load(f)
         else:
             data = []
     except Exception:
         data = []
-    entry = {"ts": datetime.now(timezone.utc).isoformat(), "user": user_msg, "reply": reply}
+    entry = {"ts": datetime.now(UTC).isoformat(),
+                                "user": user_msg, "reply": reply}
     data.insert(0, entry)
     data = data[:12]
     with open(st_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+
 def fast_path(message: str) -> str:
     return f"[Fast-Path] {message}"
 
+
 def heavy_path(message: str, persona: str) -> str:
-    core_intro = persona.splitlines()[0] if persona else "Nomis — Архитектор Naura."
-    echo = f"[DeepEcho Heavy-Path] {core_intro} → {message}. " \
-           f"Импровизация в стиле Клавы: «{message} — продолжение твоей мысли»"
+    core_intro = persona.splitlines(
+    )[0] if persona else "Nomis — Архитектор Naura."
+    echo = (
+        f"[DeepEcho Heavy-Path] {core_intro} → {message}. "
+        f"Импровизация в стиле Клавы: «{message} — продолжение твоей мысли»"
+    )
     # Добавим вывод последней макро-сводки
     summary = ""
     try:
@@ -74,6 +79,7 @@ def heavy_path(message: str, persona: str) -> str:
         pass
     return echo + summary
 
+
 def main():
     if len(sys.argv) > 1:
         user_input = " ".join(sys.argv[1:])
@@ -81,7 +87,8 @@ def main():
         try:
             user_input = input("Введите сообщение для Nomis: ")
         except KeyboardInterrupt:
-            print(); return
+            print()
+            return
 
     persona = read_persona()
 
@@ -108,5 +115,6 @@ def main():
     else:
         print("[AUTO-REFLECTION пропущено] core/reflection недоступен")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

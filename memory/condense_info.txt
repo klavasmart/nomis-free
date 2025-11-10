@@ -1,0 +1,7 @@
+Condense Module
+Задача модуля: уплотнять Continuum в структурированные сводки, чтобы Nomis восстанавливал стратегический смысл без перечитывания тысяч строк истории.
+Почему важен: сырой Continuum хранит каждую реплику, но мозгу нужна выжимка — `condensed_history.jsonl` собирает временной диапазон, `key_events`, `emotional_tone` и `open_threads`, служащие смысловыми якорями, а не художественным текстом.
+Как безопасно обновлять: корректируй эвристику в `memory/condense.py`, не сбрасывай `CONDENSE_THRESHOLD`, не удаляй `condensed_history.jsonl`, оставляй запись intent="condense" в Continuum и фиксируй ISO-время `condensed_at` (Europe/Chisinau) внутри каждой сводки.
+Где хранятся критичные данные: сырой поток — `memory/continuum_log.jsonl`, сводки — `memory/condensed_history.jsonl`, рабочий контекст — `memory/working_context.json`.
+Последнее обновление: 2024-10-26
+Автор: Nomis (по воле Архитектора)

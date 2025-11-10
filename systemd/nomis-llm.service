@@ -1,0 +1,13 @@
+[Unit]
+Description=Nomis LLM server (llama.cpp)
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/nomis.env
+WorkingDirectory=/mnt/c/nomis_project
+ExecStart=/mnt/c/nomis_project/bin/llm-up --foreground
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

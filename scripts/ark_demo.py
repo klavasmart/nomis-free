@@ -2,17 +2,20 @@
 """
 Simple demo: registers DeepseekEngine as 'architect' and runs a sample query.
 """
-import sys
-sys.path.insert(0, ".")  # ensure local imports work
-from architect.deepseek_engine import DeepseekEngine
+
 from core.manager import CoreManager
+from architect.deepseek_engine import DeepseekEngine
+import sys
+
+sys.path.insert(0, ".")  # ensure local imports work
+
 
 def main():
     eng = DeepseekEngine(
         model_path="/root/nomis_project/models/fast_model/deepseek-coder-1.3b-instruct.Q3_K_S.gguf",
         memory_dir="/root/nomis_project/memory/architect",
         runner_path="/root/nomis_project/llama.cpp/build/bin/llama-run",
-        stream=False
+        stream=False,
     )
     core = CoreManager()
     core.register_grain("architect", eng)
@@ -21,6 +24,7 @@ def main():
     out = core.ask("architect", prompt)
     print("\n=== Response ===\n")
     print(out[:4000])
+
 
 if __name__ == "__main__":
     main()

@@ -1,4 +1,7 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
+
 p = pathlib.Path("interfaces/adapter_webhook.py")
 s = p.read_text(encoding="utf-8")
 
@@ -24,7 +27,9 @@ def memory_search(body: dict):
 
 if need_append or need_search:
     # вставим перед include_router(...) в самом конце
-    m = re.search(r"\n\s*# -----------------\s*include routers.*?app\.include_router", s, flags=re.S)
+    m = re.search(
+        r"\n\s*# -----------------\s*include routers.*?app\.include_router", s, flags=re.S
+    )
     if m:
         idx = m.start()
         s = s[:idx] + textwrap.dedent(block).strip() + "\n\n" + s[idx:]

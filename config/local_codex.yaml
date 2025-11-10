@@ -1,0 +1,35 @@
+model: ${LOCAL_CODEX_MODEL:-deepseek-coder}            # alias модели в llama_cpp.server
+base_url: ${LLM_URL:-http://127.0.0.1:8010/v1}
+temperature: 0.1
+max_tokens: 1400
+workdir: .
+# ПО ВМОЛЧАНИЮ безопасный режим: разрешённый список команд
+allow_cmds:
+  - bash
+  - ls
+  - cat
+  - sed
+  - awk
+  - grep
+  - rg
+  - find
+  - xargs
+  - python3
+  - pytest
+  - ruff
+  - black
+  - git
+  - uvicorn
+  - curl
+  - jq
+# Включи "всемогущество" (как у облачного Codex) одной переменной окружения:
+#   ALLOW_ALL_CMDS=1 bin/local-codex.sh "цель"
+allow_all_cmds: ${ALLOW_ALL_CMDS:-0}
+allow_delete: ${ALLOW_DELETE:-0}    # 1 — разрешить удаление файлов
+env_allowlist: [PATH, HOME, VIRTUAL_ENV, PYTHONPATH]
+timeouts:
+  cmd_seconds: 90
+  steps: 40
+git:
+  author_name: "Nomis LocalCodex"
+  author_email: "codex@local"

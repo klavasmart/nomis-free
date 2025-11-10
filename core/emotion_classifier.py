@@ -1,5 +1,6 @@
 # /root/nomis_project/core/emotion_classifier.py — продвинутый шаблон модуля Nomis (core)
 
+
 class Emotion_classifier:
     def __init__(self):
         print("Инициализация Emotion_classifier (core)")

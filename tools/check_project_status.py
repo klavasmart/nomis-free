@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-check_project_status.py — проверка существования всех ключевых файлов проекта и генерация системного отчета.
+"""check_project_status.py
+
+Проверка существования ключевых файлов проекта и генерация системного отчета.
 """
 
-from pathlib import Path
 import csv
+from pathlib import Path
 
 HOME = Path.home()
 PROJECT = HOME / "nomis_project"

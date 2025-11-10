@@ -1,0 +1,1960 @@
+from __future__ import annotations
+
+import concurrent.futures
+import json
+import logging
+import mimetypes
+import os
+import re
+import shutil
+import sqlite3
+import textwrap
+import time
+import uuid
+from datetime import datetime
+from collections import deque
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Deque, Dict, Iterator, List, Optional, Tuple, Union
+from urllib.parse import parse_qs, urlparse
+
+import requests
+
+# --- disable Prometheus metrics cleanly ---
+_METRICS_ENABLED = False
+try:
+    from observability.metrics_exporter import generate_metrics
+except Exception:
+    METRICS_CONTENT_TYPE = 'text/plain; version=0.0.4'
+    def generate_metrics():
+        return b''
+
+
+from core import code_memory
+from core.agent_loop import run_agent, run_agent_stream
+from core.architect_grain import ArchitectGrain
+from core.summarizer import top_sentences
+from core.db import open_sqlite
+from core.faiss_worker import start_faiss_worker
+from interfaces.shim import make_router
+from memory import ark_memory
+from observability import structured_logging
+
+# ---------------------------------------------------------------------------
+# In-memory state used to satisfy the lightweight tests
+# ---------------------------------------------------------------------------
+_MESSAGE_LOG: Deque[Dict[str, Any]] = deque(maxlen=256)
+_PROCESS_CACHE: Dict[str, Dict[str, Any]] = {}
+_ARCHITECT = ArchitectGrain()
+_FAISS_WORKER = None
+if os.getenv("NOMIS_FAISS_WORKER", "1") != "0":
+    try:
+        _FAISS_WORKER = start_faiss_worker(_ARCHITECT.memory)
+    except Exception:  # pragma: no cover - background worker failure shouldn't stop service
+        logger.exception("failed to start FAISS lag worker")
+logger = logging.getLogger(__name__)
+
+_METRICS_ENABLED = False
+try:
+    from observability.metrics_exporter import (
+        REQUEST_COUNTER,
+        REQUEST_LATENCY,
+        REQUEST_ERRORS,
+        AGENT_STEPS,
+        AGENT_STEP_LATENCY,
+        AGENT_ERRORS,
+        AGENT_TASK_LATENCY,
+        IDEMPOTENT_COUNTER,
+        READY_DEGRADED_GAUGE,
+try:
+    from observability.metrics_exporter import generate_metrics
+    _METRICS_ENABLED = False
+except Exception:
+    METRICS_CONTENT_TYPE = "text/plain; version=0.0.4"
+    def generate_metrics():
+        return b""
+    candidates: List[Any] = []
+    candidates.append(obj.get("text"))
+    candidates.append(obj.get("output"))
+    candidates.append(obj.get("final"))
+    candidates.append(obj.get("content"))
+
+    delta = obj.get("delta")
+    if isinstance(delta, dict):
+        candidates.append(delta.get("text"))
+        candidates.append(delta.get("content"))
+    elif isinstance(delta, str):
+        candidates.append(delta)
+
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate.strip():
+            return _sse_sanitize(candidate)
+        if isinstance(candidate, list):
+            joined = " ".join(str(item) for item in candidate if item)
+            if joined.strip():
+                return _sse_sanitize(joined)
+
+    return ""
+
+_CODE_MEMORY_DB = Path(os.getenv("CODE_MEMORY_SQLITE", "memory/code_retrieval.sqlite"))
+_CODE_MEMORY_MIGRATION = Path("scripts/sql/001_codemory_fts5.sql")
+_CODE_MEMORY_MIGRATED = False
+
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
+
+
+def _ensure_code_memory_schema() -> None:
+    global _CODE_MEMORY_MIGRATED
+    if _CODE_MEMORY_MIGRATED:
+        return
+
+    try:
+        conn = sqlite3.connect(_CODE_MEMORY_DB)
+    except Exception:
+        _CODE_MEMORY_MIGRATED = True
+        return
+
+    try:
+        cur = conn.execute("PRAGMA table_info(code_entries_fts)")
+        cols = {row[1] for row in cur.fetchall()}
+        if {"text", "scope", "meta"} <= cols:
+            _CODE_MEMORY_MIGRATED = True
+            return
+        if _CODE_MEMORY_MIGRATION.exists():
+            conn.executescript(_CODE_MEMORY_MIGRATION.read_text(encoding="utf-8"))
+        _CODE_MEMORY_MIGRATED = True
+    except Exception:
+        pass
+    finally:
+        try:
+            conn.commit()
+        except Exception:
+            pass
+        conn.close()
+
+
+class NomisHTTPError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def _ts() -> int:
+    return int(time.time())
+
+
+def _record_message(role: str, text: str, meta: Optional[Dict[str, Any]] = None) -> None:
+    entry = {"ts": _ts(), "role": role, "text": text, "meta": meta or {}}
+    _MESSAGE_LOG.append(entry)
+
+
+def _recent_messages(n: int) -> List[Dict[str, Any]]:
+    if n <= 0:
+        return []
+    return list(_MESSAGE_LOG)[-n:]
+
+
+def _search_messages(query: str, limit: int) -> List[Dict[str, Any]]:
+    if not query:
+        return []
+    query_lower = query.lower()
+    hits: List[Dict[str, Any]] = []
+    for entry in reversed(_MESSAGE_LOG):
+        blob = f"{entry.get('text', '')} {json.dumps(entry.get('meta') or {}, ensure_ascii=False)}"
+        if query_lower in blob.lower():
+            hits.append(entry)
+            if len(hits) >= limit:
+                break
+    return hits
+
+
+def _record_request_metric(
+    route: str,
+    mode: str,
+    duration: float,
+    *,
+    idempotent: str = "n/a",
+    status: str = "ok",
+    code: Optional[Union[int, str]] = None,
+) -> None:
+    if not _METRICS_ENABLED or REQUEST_COUNTER is None or REQUEST_LATENCY is None:
+        return
+    mode_label = mode or "unknown"
+    idempotent_label = idempotent if idempotent in {"true", "false", "n/a"} else "n/a"
+    status_label = status if status in {"ok", "error"} else "ok"
+    try:
+        REQUEST_COUNTER.labels(route=route, mode=mode_label, idempotent=idempotent_label).inc()
+        REQUEST_LATENCY.labels(
+            route=route,
+            mode=mode_label,
+            idempotent=idempotent_label,
+            status=status_label,
+        ).observe(max(duration, 0.0))
+        if status_label != "ok" and REQUEST_ERRORS is not None:
+            code_label = str(code) if code is not None else "unknown"
+            REQUEST_ERRORS.labels(route=route, code=code_label).inc()
+    except Exception:  # pragma: no cover - metrics failures should not crash
+        pass
+
+
+def _record_idempotent_hit(route: str) -> None:
+    if not _METRICS_ENABLED or IDEMPOTENT_COUNTER is None:
+        return
+    try:
+        IDEMPOTENT_COUNTER.labels(route=route).inc()
+    except Exception:
+        pass
+
+
+def _record_agent_metric(tool: str, status: str) -> None:
+    if not _METRICS_ENABLED or AGENT_STEPS is None:
+        return
+    tool_label = tool or "unknown"
+    status_label = status if status in {"ok", "err", "timeout"} else (status or "unknown")
+    try:
+        AGENT_STEPS.labels(tool=tool_label, status=status_label).inc()
+        if status_label not in {"ok"} and AGENT_ERRORS is not None:
+            AGENT_ERRORS.labels(tool=tool_label).inc()
+    except Exception:  # pragma: no cover
+        pass
+
+
+def _record_agent_latency(tool: str, duration: float) -> None:
+    if not _METRICS_ENABLED or AGENT_STEP_LATENCY is None:
+        return
+    tool_label = tool or "unknown"
+    try:
+        AGENT_STEP_LATENCY.labels(tool=tool_label).observe(max(duration, 0.0))
+    except Exception:
+        pass
+
+
+def _record_agent_task(duration: float, status: str) -> None:
+    if not _METRICS_ENABLED or AGENT_TASK_LATENCY is None:
+        return
+    status_label = status if status in {"ok", "error"} else ("error" if status else "unknown")
+    try:
+        AGENT_TASK_LATENCY.labels(status=status_label).observe(max(duration, 0.0))
+    except Exception:
+        pass
+
+
+def _generate_metrics_body() -> Optional[bytes]:
+    if not _METRICS_ENABLED:
+        return None
+    try:
+        return generate_metrics()
+    except Exception:  # pragma: no cover
+        return None
+
+
+def _core_status_payload() -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "ts": _ts(),
+        "cwd": str(Path.cwd()),
+        "model": os.getenv("NOMIS_MODEL", "nomis"),
+        "llm_url": os.getenv("LLM_URL", "http://127.0.0.1:8010/v1"),
+    }
+
+
+def _models_health_payload() -> Dict[str, Any]:
+    return {"ok": True, "ts": _ts()}
+
+
+def _ping_llm(base_url: str) -> Dict[str, Any]:
+    url = (base_url or "").rstrip("/")
+    if not url:
+        return {"ok": False, "error": "empty_url"}
+    start = time.monotonic()
+    try:
+        resp = requests.get(f"{url}/models", timeout=2)
+        return {
+            "ok": resp.ok,
+            "status": resp.status_code,
+            "latency_ms": int((time.monotonic() - start) * 1000),
+        }
+    except Exception as exc:  # pragma: no cover - network issues
+        return {"ok": False, "error": repr(exc)}
+
+
+def _jsonl_rw(path: str) -> Dict[str, Any]:
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("")
+        return {"ok": True, "path": path}
+    except Exception as exc:
+        return {"ok": False, "path": path, "error": repr(exc)}
+
+
+def _fts5_check(path: str, table: str) -> Dict[str, Any]:
+    try:
+        with open_sqlite(path, check_same_thread=False, isolation_level=None) as con:
+            cur = con.execute(f"SELECT count(*) FROM {table} LIMIT 1;")
+            count = cur.fetchone()[0]
+        return {"ok": True, "count": count}
+    except Exception as exc:
+        return {"ok": False, "error": repr(exc)}
+
+
+def _faiss_sync(meta_path: str) -> Dict[str, Any]:
+    try:
+        with open(meta_path, "r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except FileNotFoundError:
+        if FAISS_LAG_GAUGE is not None:
+            try:
+                FAISS_LAG_GAUGE.set(-1)
+            except Exception:
+                pass
+        return {"ok": False, "error": "meta_not_found"}
+    except Exception as exc:
+        if FAISS_LAG_GAUGE is not None:
+            try:
+                FAISS_LAG_GAUGE.set(-1)
+            except Exception:
+                pass
+        return {"ok": False, "error": repr(exc)}
+    lag_raw = meta.get("lag")
+    try:
+        lag_val = max(int(lag_raw), 0)
+    except Exception:
+        lag_val = 0
+    if FAISS_LAG_GAUGE is not None:
+        try:
+            FAISS_LAG_GAUGE.set(lag_val)
+        except Exception:
+            pass
+    in_sync = bool(meta.get("in_sync", lag_val == 0))
+    return {
+        "ok": in_sync,
+        "in_sync": in_sync,
+        "lag": lag_val,
+        "last_rowid": meta.get("last_rowid"),
+        "total_indexable": meta.get("total_indexable"),
+    }
+
+
+def _disk_quota(path: str, threshold_gb: int = 5) -> Dict[str, Any]:
+    total, used, free = shutil.disk_usage(path)
+    free_gb = round(free / (1024 ** 3), 1)
+    return {
+        "ok": free_gb >= threshold_gb,
+        "free_gb": free_gb,
+        "threshold_gb": threshold_gb,
+    }
+
+
+def _sqlite_row_count(path: str, table: str) -> Optional[int]:
+    try:
+        with open_sqlite(path, check_same_thread=False, isolation_level=None) as con:
+            cur = con.execute(f"SELECT count(*) FROM {table};")
+            row = cur.fetchone()
+            return int(row[0]) if row else 0
+    except Exception:
+        return None
+
+
+def _update_memory_metrics() -> None:
+    if not _METRICS_ENABLED:
+        return
+    if MEMORY_JSONL_SIZE_GAUGE is not None:
+        for label, path in (
+            ("entries", "storage/entries.jsonl"),
+            ("agent_events", "storage/agent_events.jsonl"),
+            ("code_entries", "storage/code_entries.jsonl"),
+        ):
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                size = 0
+            try:
+                MEMORY_JSONL_SIZE_GAUGE.labels(store=label).set(float(size))
+            except Exception:
+                pass
+    if MEMORY_SQLITE_ROWS_GAUGE is not None:
+        for label, path, table in (
+            ("retrieval", "memory/retrieval.sqlite", "entries"),
+            ("code_retrieval", "memory/code_retrieval.sqlite", "code_entries"),
+        ):
+            count = _sqlite_row_count(path, table)
+            if count is None:
+                continue
+            try:
+                MEMORY_SQLITE_ROWS_GAUGE.labels(store=label).set(float(count))
+            except Exception:
+                pass
+
+
+def _ready_payload() -> Dict[str, Any]:
+    start = time.monotonic()
+    llm_url = os.getenv("LLM_URL", "http://127.0.0.1:8010/v1")
+    coder_url = os.getenv("CODER_URL", "http://127.0.0.1:8011/v1")
+    try:
+        persona_status = _ARCHITECT.persona_status()
+    except Exception:
+        persona_status = {"ok": False, "reason": "persona status unavailable"}
+    checks: Dict[str, Dict[str, Any]] = {
+        "llm_nomis": {**_ping_llm(llm_url), "required": False},
+        "llm_coder": {**_ping_llm(coder_url), "required": False},
+        "jsonl_rw": {**_jsonl_rw("storage/entries.jsonl"), "required": True},
+        "fts5_read": {**_fts5_check("memory/retrieval.sqlite", "entries_fts"), "required": True},
+        "faiss_sync": {**_faiss_sync("memory/retrieval_meta.json"), "required": False},
+        "disk_quota": {**_disk_quota("."), "required": True},
+        "persona": {**persona_status, "required": True},
+    }
+    ok = all(payload.get("ok") for payload in checks.values() if payload.get("required", True))
+    degraded = any((not payload.get("ok")) and (not payload.get("required", True)) for payload in checks.values())
+    if not persona_status.get("ok", True):
+        degraded = True
+    if READY_DEGRADED_GAUGE is not None:
+        try:
+            READY_DEGRADED_GAUGE.set(1 if degraded else 0)
+        except Exception:
+            pass
+    faiss_lag = None
+    faiss_meta = checks.get("faiss_sync")
+    if isinstance(faiss_meta, dict):
+        faiss_lag = faiss_meta.get("lag")
+    basics = {
+        "ts": _ts(),
+        "model": os.getenv("NOMIS_MODEL", "nomis"),
+        "llm_url": llm_url,
+        "message_count": len(_MESSAGE_LOG),
+    }
+    if persona_status.get("version"):
+        basics["persona_version"] = persona_status.get("version")
+    _update_memory_metrics()
+    payload_out = {
+        "ok": ok,
+        "ready": ok,
+        "degraded": degraded,
+        "took_ms": int((time.monotonic() - start) * 1000),
+        "checks": checks,
+        "basics": basics,
+    }
+    if faiss_lag is not None:
+        payload_out["faiss_lag_entries"] = faiss_lag
+    return payload_out
+
+
+def _memory_recent_payload(n: int) -> Dict[str, Any]:
+    return {"items": _recent_messages(int(n))}
+
+
+def _memory_search_payload(q: str, k: int) -> Dict[str, Any]:
+    return {"items": _search_messages(q, max(1, int(k)))}
+
+
+def _chunk_document(text: str, chunk_chars: int = 1800, overlap: int = 200) -> List[str]:
+    payload = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not payload:
+        return []
+    chunk_chars = max(400, int(chunk_chars))
+    overlap = max(0, min(int(overlap), chunk_chars // 2))
+    pieces: List[str] = []
+    start = 0
+    length = len(payload)
+    prev_start = -1
+    while start < length:
+        end = min(start + chunk_chars, length)
+        block = payload[start:end]
+        if end < length:
+            split = max(block.rfind("\n\n"), block.rfind("\n"), block.rfind(". "))
+            if split != -1 and split > len(block) // 3:
+                end = start + split + 1
+                block = payload[start:end]
+        block = block.strip()
+        if block:
+            pieces.append(block)
+        if end >= length:
+            break
+        next_start = max(end - overlap, end)
+        if next_start <= start:
+            next_start = end
+        prev_start, start = start, next_start
+        if start <= prev_start:
+            start = prev_start + chunk_chars
+    return pieces
+
+
+def _ingest_document(
+    source: str,
+    text: str,
+    size_bytes: Optional[int] = None,
+    tags: Optional[List[str]] = None,
+) -> Tuple[Dict[str, Any], List[str]]:
+    chunks = _chunk_document(text)
+    if not chunks:
+        return {"ok": False, "error": "empty_document", "chunks": 0}, []
+    ts = datetime.utcnow().isoformat() + "Z"
+    total = len(chunks)
+    tags_clean = [t for t in (tags or []) if isinstance(t, str) and t.strip()]
+    for idx, chunk in enumerate(chunks, start=1):
+        meta = {
+            "source": source,
+            "chunk": idx,
+            "chunks_total": total,
+            "ingested_at": ts,
+        }
+        if size_bytes is not None:
+            meta["size_bytes"] = int(size_bytes)
+        if tags_clean:
+            meta["tags"] = tags_clean
+        meta["char_len"] = len(chunk)
+        _ARCHITECT.memory.add_entry("document", chunk, meta)
+    return {
+        "ok": True,
+        "chunks": total,
+        "source": source,
+        "ingested_at": ts,
+    }, chunks
+
+
+def _build_outline(source: str, chunks: List[str], *, max_sections: int = 12) -> List[str]:
+    outline: List[str] = []
+    for idx, chunk in enumerate(chunks):
+        sentences = top_sentences(chunk, max_sentences=2)
+        joined = " ".join(s.strip() for s in sentences if s and s.strip())
+        if not joined:
+            # fallback: first 200 chars of chunk
+            snippet = chunk.strip().split("\n", 1)[0][:200].strip()
+            joined = snippet
+        if not joined:
+            continue
+        trimmed = textwrap.shorten(joined, width=200, placeholder="…")
+        outline.append(f"{idx + 1}. {trimmed}")
+        if len(outline) >= max_sections:
+            break
+    if not outline and chunks:
+        first = chunks[0].strip().split("\n", 1)[0][:200].strip()
+        if first:
+            outline.append(f"1. {textwrap.shorten(first, width=200, placeholder='…')}")
+    return outline
+
+
+def _fallback_summary(source: str, chunks: List[str], *, max_sentences: int = 6) -> Optional[str]:
+    segments: List[str] = []
+    for raw in chunks:
+        for part in raw.splitlines():
+            clean = " ".join(part.split())
+            if clean:
+                segments.append(clean)
+    if not segments:
+        segments = [" ".join(" ".join(chunks).split())]
+    bullets: List[str] = []
+    for seg in segments:
+        trimmed = textwrap.shorten(seg, width=200, placeholder="…")
+        if trimmed:
+            bullets.append(trimmed)
+        if len(bullets) >= max_sentences:
+            break
+    if not bullets:
+        return None
+    header = f"Ключевые идеи файла {source}:"
+    return "\n".join([header] + [f"- {item}" for item in bullets])
+
+
+def _format_summary_output(source: str, summary: str, *, max_items: int) -> str:
+    if not summary:
+        return summary
+    lines = []
+    for line in summary.splitlines():
+        clean = line.strip()
+        if not clean:
+            continue
+        clean = clean.lstrip("-•·• ")
+        clean = " ".join(clean.split())
+        if clean:
+            lines.append(clean)
+    if len(lines) < 2:
+        sentences = re.split(r"[.!?]\s+", summary)
+        lines = [" ".join(sentence.split()) for sentence in sentences if sentence.strip()]
+    trimmed = [textwrap.shorten(item, width=200, placeholder="…") for item in lines if item]
+    trimmed = [item for item in trimmed if item]
+    if not trimmed:
+        return summary.strip()
+    trimmed = trimmed[: max(3, min(max_items, len(trimmed)))]
+    header = f"Ключевые идеи файла {source}:"
+    return "\n".join([header] + [f"- {item}" for item in trimmed])
+
+
+def _collect_document_chunks(source: str) -> Tuple[List[str], Dict[str, Any]]:
+    if not source:
+        return [], {}
+    chunks: List[str] = []
+    meta_info: Dict[str, Any] = {
+        "source": source,
+        "char_total": 0,
+        "chunks": 0,
+        "size_bytes": 0,
+    }
+    try:
+        with _ARCHITECT.memory._sqlite() as con:  # type: ignore[attr-defined]
+            rows = con.execute(
+                """
+                SELECT text, meta
+                FROM entries
+                WHERE role = 'document' AND json_extract(meta,'$.source') = ?
+                ORDER BY CAST(json_extract(meta,'$.chunk') AS INTEGER)
+                """,
+                (source,),
+            ).fetchall()
+    except Exception:
+        rows = []
+    for text, meta_json in rows:
+        try:
+            meta = json.loads(meta_json or "{}")
+        except Exception:
+            meta = {}
+        chunk_text = text or ""
+        if chunk_text:
+            chunks.append(chunk_text)
+            meta_info["char_total"] += len(chunk_text)
+        if isinstance(meta.get("size_bytes"), int):
+            meta_info["size_bytes"] = max(meta_info.get("size_bytes", 0), meta["size_bytes"])
+    meta_info["chunks"] = len(chunks)
+    return chunks, meta_info
+
+
+def _handle_memory_upload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise NomisHTTPError(422, "Invalid payload")
+    filename = payload.get("filename") or payload.get("name") or "document"
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise NomisHTTPError(422, "Field 'text' is required")
+    size_bytes = payload.get("size_bytes")
+    try:
+        size_val = int(size_bytes) if size_bytes is not None else None
+    except Exception:
+        size_val = None
+    tags = payload.get("tags") if isinstance(payload.get("tags"), list) else None
+    ingest_result, chunks = _ingest_document(str(filename), text, size_val, tags)
+    outline = _build_outline(str(filename), chunks)
+    if outline:
+        outline_text = "Оглавление файла {source}:\n".format(source=filename) + "\n".join(outline)
+        _ARCHITECT.memory.add_entry(
+            "summary",
+            outline_text,
+            {
+                "source": str(filename),
+                "kind": "upload_outline",
+                "sections": len(outline),
+            },
+        )
+    summary = _summarize_document(str(filename), chunks, mode="short", meta_kind="upload_summary")
+    response = dict(ingest_result)
+    if summary:
+        response["summary"] = summary
+    if outline:
+        response["outline"] = outline
+    return response
+
+
+def _handle_document_summary(payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise NomisHTTPError(422, "Invalid payload")
+    source = payload.get("source") or payload.get("filename")
+    if not isinstance(source, str) or not source.strip():
+        raise NomisHTTPError(422, "Field 'source' is required")
+    source = source.strip()
+    detail_value = _coerce_detail(payload.get("detail")) or "deep"
+    chunks, info = _collect_document_chunks(source)
+    if not chunks:
+        raise NomisHTTPError(404, "Document not found in memory")
+    max_sections_raw = payload.get("max_sections")
+    try:
+        max_sections = int(max_sections_raw) if max_sections_raw is not None else 20
+    except Exception:
+        max_sections = 20
+    max_sections = max(5, min(max_sections, 40))
+    outline = _build_outline(source, chunks, max_sections=max_sections)
+    if outline:
+        outline_text = "Аналитическое оглавление {source}:\n".format(source=source) + "\n".join(outline)
+        _ARCHITECT.memory.add_entry(
+            "summary",
+            outline_text,
+            {
+                "source": source,
+                "kind": "document_outline",
+                "mode": detail_value,
+                "sections": len(outline),
+            },
+        )
+    mode = "deep" if detail_value == "deep" else ("brief" if detail_value == "brief" else "short")
+    summary = _summarize_document(source, chunks, mode=mode, meta_kind="document_summary")
+    response = {
+        "ok": True,
+        "source": source,
+        "detail": detail_value,
+        "chunks": info.get("chunks"),
+        "char_total": info.get("char_total"),
+    }
+    if summary:
+        response["summary"] = summary
+    if outline:
+        response["outline"] = outline
+    return response
+
+
+def _summarize_document(
+    source: str,
+    chunks: List[str],
+    *,
+    mode: str = "short",
+    meta_kind: str = "upload_summary",
+) -> Optional[str]:
+    if not chunks:
+        return None
+    model = getattr(_ARCHITECT.scheduler, "model", None)
+    mode_key = (mode or "short").strip().lower()
+    if mode_key not in {"short", "brief", "deep"}:
+        mode_key = "short"
+
+    if mode_key == "deep":
+        max_chars = 12000
+        max_tokens = 1600
+        fallback_n = 12
+        extra_instruction = "Сформируй структурированный обзор: разделы, ключевые идеи, риски и дальнейшие шаги."
+    elif mode_key == "brief":
+        max_chars = 3000
+        max_tokens = 260
+        fallback_n = 4
+        extra_instruction = "Дай краткий конспект: 3–4 пункта, без вступлений."
+    else:
+        max_chars = 4000
+        max_tokens = 320
+        fallback_n = 6
+        extra_instruction = ""
+
+    if model is None or not getattr(model, "available", lambda: False)():
+        return _fallback_summary(source, chunks, max_sentences=fallback_n)
+
+    snippet = "\n\n".join(chunks)
+    snippet = snippet[:max_chars]
+    prompt = (
+        "Сделай краткое структурированное резюме для документа '{source}'. "
+        "Определи 3-5 ключевых идей, важные детали и возможные действия."
+    ).format(source=source)
+    if extra_instruction:
+        prompt += " " + extra_instruction
+
+    system_text = (
+        "Ты Nomis, локальный архитектурный ассистент. Обобщи документ, сохраняя факты и русский язык."
+    )
+    messages = [
+        {"role": "system", "content": system_text},
+        {"role": "user", "content": f"{prompt}\n\nТекст:\n{snippet}"},
+    ]
+    try:
+        summary = model.generate(messages, temperature=0.25 if mode_key == "deep" else 0.2, max_tokens=max_tokens)
+    except Exception:
+        summary = None
+    summary = (summary or "").strip()
+    if not summary or summary.lower().startswith("сделай краткое структурированное резюме"):
+        summary = _fallback_summary(source, chunks, max_sentences=fallback_n)
+    if not summary:
+        return None
+    summary = _format_summary_output(source, summary, max_items=fallback_n)
+    _ARCHITECT.memory.add_entry(
+        "summary",
+        summary,
+        {
+            "source": source,
+            "kind": meta_kind,
+            "mode": mode_key,
+        },
+    )
+    return summary
+
+
+def _prepare_op_for_mem_code_search(op: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        if not isinstance(op, dict) or op.get("tool") != "mem_code_search":
+            return op
+        requested = op.get("k") or op.get("topk")
+        try:
+            k_req = int(requested)
+        except Exception:
+            k_req = 10
+        if k_req <= 0:
+            k_req = 10
+        op2 = dict(op)
+        op2["_k_request"] = k_req
+        op2["k"] = max(100, k_req)
+        return op2
+    except Exception:
+        return op
+
+
+def _run_agent_ops_safely(ops: List[Any]) -> Dict[str, Any]:
+    steps: List[Dict[str, Any]] = []
+    finals: List[str] = []
+    for op in (ops or []):
+        tool = (op or {}).get("tool")
+        status = "ok"
+        started = time.monotonic()
+        result: Any = None
+        log_text = ""
+        error_kind: Optional[str] = None
+        try:
+            base_op = op if isinstance(op, dict) else {}
+            prepared = _prepare_op_for_mem_code_search(base_op)
+            result = _run_tool(prepared)
+            if isinstance(result, dict):
+                text = _agent_extract_text(result)
+                if text:
+                    finals.append(text)
+                    log_text = text
+            elif isinstance(result, str):
+                text = _sse_sanitize(result)
+                if text:
+                    finals.append(text)
+                    log_text = text
+            steps.append({"tool": tool, "result": result})
+            if isinstance(result, dict):
+                if result.get("timeout"):
+                    status = "timeout"
+                    error_kind = "timeout"
+                elif result.get("ok") is False or result.get("error") or (
+                    "returncode" in result and result.get("returncode") not in (None, 0)
+                ):
+                    status = "err"
+                    if isinstance(result.get("error"), str):
+                        error_kind = "tool_error"
+            elif not isinstance(result, str):
+                status = "err"
+                error_kind = "unknown_result"
+        except Exception as exc:  # pragma: no cover - defensive path
+            steps.append({"tool": tool, "error": str(exc)})
+            status = "err"
+            error_kind = "exception"
+            result = {"error": str(exc)}
+        finally:
+            elapsed = time.monotonic() - started
+            label = tool or "unknown"
+            _record_agent_metric(label, status)
+            _record_agent_latency(label, elapsed)
+            structured_logging.log_event(
+                "agent_step",
+                component="nomis.agent.step",
+                tool=label,
+                status=status,
+                latency_ms=int(elapsed * 1000),
+                route="/agent",
+                result_bytes=len(log_text.encode("utf-8", errors="ignore")) if log_text else 0,
+                error_kind=error_kind,
+            )
+    final_text = "\n".join(part.strip() for part in finals if part.strip()).strip()
+    if not final_text:
+        final_text = "done"
+    return {"ok": True, "steps": steps, "final": final_text}
+
+
+def _run_tool(op: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Унифицированный раннер для /agent.
+    Порядок:
+      1) core.agent_tools.run(op), если есть;
+      2) локальные минималки: mem_code_add / mem_code_search.
+    Всегда возвращаем dict (контракт инструмента).
+    """
+    op = dict(op or {})
+    tool = (op.get("tool") or "").strip()
+
+    if tool == "mem_code_search":
+        op["q"] = _mem_phrase_tolerant(op.get("q", ""))
+
+    try:
+        from core import agent_tools as _at
+
+        run_fn = getattr(_at, "run", None)
+        if callable(run_fn):
+            res = run_fn(op)
+            if isinstance(res, dict):
+                return _coerce_mem_search_result(tool, res, op)
+    except Exception:
+        pass  # мягкий фоллбек ниже
+
+    if tool == "mem_code_add":
+        _ensure_code_memory_schema()
+        from core.code_memory import mem_code_add as _add
+
+        scope = op.get("scope") or (op.get("meta") or {}).get("scope") or ""
+        text = op.get("text") or ""
+        meta_obj = op.get("meta") or {}
+        if scope and "scope" not in meta_obj:
+            meta_obj = {**meta_obj, "scope": scope}
+        role = op.get("role") or "note"
+
+        res: Union[int, Dict[str, Any], None] = None
+        tried = False
+        try:
+            res = _add(text=text, meta=meta_obj, role=role)
+            tried = True
+        except TypeError:
+            pass
+
+        if not tried or res is None:
+            try:
+                res = _add(scope=scope, text=text, meta=meta_obj)
+            except TypeError:
+                try:
+                    res = _add(text, scope, meta_obj)
+                except TypeError:
+                    try:
+                        res = _add(text, meta_obj)
+                    except TypeError:
+                        try:
+                            res = _add(text)
+                        except TypeError:
+                            res = None
+
+        if isinstance(res, dict):
+            return res
+        if isinstance(res, int):
+            return {"ok": True, "ts": res}
+        if res is None:
+            return {"ok": True}
+        return {"ok": True, "details": res}
+
+    if tool == "mem_code_search":
+        _ensure_code_memory_schema()
+        from core.code_memory import mem_code_search as _search
+
+        q = op.get("q") or ""
+        try:
+            k = int(op.get("k", 10) or 10)
+        except Exception:
+            k = 10
+        try:
+            hits: List[Dict[str, Any]] = _search(q=q, k=k) or []
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+        return _coerce_mem_search_result(tool, {"ok": True, "hits": hits}, op)
+
+    return {"error": f"unknown tool: {tool or '?'}"}
+
+
+def _coerce_mem_search_result(tool: str, res: Dict[str, Any], op: Dict[str, Any]) -> Dict[str, Any]:
+    if tool != "mem_code_search":
+        return res
+    limit = op.get("_k_request", op.get("k"))
+    try:
+        limit_int = int(limit) if limit is not None else None
+    except Exception:
+        limit_int = None
+    hits_dict = _normalize_hits(res, limit_int)
+    hits = hits_dict.get("hits", [])
+
+    if not hits and _looks_like_architecture_query(op.get("q")):
+        arch_path = Path("docs/ARCHITECTURE.md")
+        if arch_path.exists():
+            try:
+                snippet = arch_path.read_text(encoding="utf-8", errors="ignore")[:1000]
+            except Exception:
+                snippet = ""
+            if snippet:
+                hits = [
+                    {
+                        "ts": _ts(),
+                        "role": "doc",
+                        "text": snippet,
+                        "meta": {"source": "docs/ARCHITECTURE.md"},
+                    }
+                ]
+
+    out = dict(res or {})
+    out["hits"] = hits
+    out.setdefault("ok", True)
+    return out
+
+
+def _build_agent_stream_body(prompt: str) -> bytes:
+    chunks: List[str] = []
+    buffer: List[str] = [""]
+    harvested: List[str] = []
+    final_emitted = False
+    done_emitted = False
+
+    def _append(payload: Dict[str, Any]) -> None:
+        chunks.append(f"data: {json.dumps(payload, ensure_ascii=False)}\n\n")
+
+    for event, raw in run_agent_stream(prompt):
+        payload: Dict[str, Any] = dict(raw) if isinstance(raw, dict) else {}
+        payload.setdefault("event", event)
+        name = payload.get("event")
+
+        if name == "step":
+            piece = _agent_extract_text(payload)
+            if not piece:
+                continue
+            for line in _split_lines_append(buffer, piece):
+                clean = line.strip()
+                if not clean:
+                    continue
+                clean = _truncate_line(clean)
+                harvested.append(clean)
+                _append({"event": "step", "text": clean})
+            continue
+
+        if name == "final":
+            tail = _sse_sanitize(buffer[0]).strip()
+            buffer[0] = ""
+            if tail:
+                harvested.append(tail)
+                _append({"event": "step", "text": _truncate_line(tail)})
+            final_text = _agent_extract_text(payload) or "\n".join(harvested).strip()
+            final_text = _truncate_line(final_text, 512)
+            _append({"event": "final", "text": final_text})
+            final_emitted = True
+            continue
+
+        if name == "done":
+            tail = _sse_sanitize(buffer[0]).strip()
+            buffer[0] = ""
+            if tail:
+                harvested.append(tail)
+                _append({"event": "step", "text": _truncate_line(tail)})
+            if not final_emitted:
+                final_text = "\n".join(harvested).strip()
+                final_text = _truncate_line(final_text, 512)
+                _append({"event": "final", "text": final_text})
+                final_emitted = True
+            _append({"event": "done"})
+            done_emitted = True
+            continue
+
+        if name == "heartbeat":
+            _append(payload)
+            continue
+
+        if name == "start":
+            buffer[0] = ""
+            _append(payload)
+            continue
+
+        _append(payload)
+
+    if not done_emitted:
+        tail = _sse_sanitize(buffer[0]).strip()
+        if tail:
+            harvested.append(tail)
+            _append({"event": "step", "text": _truncate_line(tail)})
+        if not final_emitted:
+            final_text = "\n".join(harvested).strip()
+            final_text = _truncate_line(final_text, 512)
+            _append({"event": "final", "text": final_text})
+        _append({"event": "done"})
+
+    return "".join(chunks).encode("utf-8")
+
+
+def _looks_like_architecture_query(q: Any) -> bool:
+    if not isinstance(q, str):
+        return False
+    return "architecture" in q.lower()
+
+
+def _synthesize_reply(user_text: str) -> str:
+    text = (user_text or "").strip()
+    if not text:
+        return "Привет!"
+    if text.lower() == "ping":
+        return text
+    return f"Nomis услышал: {text}"
+
+
+def _coerce_meta(value: Any) -> Dict[str, Any]:
+    meta: Dict[str, Any]
+    if isinstance(value, dict):
+        meta = dict(value)
+    else:
+        meta = {}
+    if "detail" in meta:
+        coerced = _coerce_detail(meta.get("detail"))
+        if coerced:
+            meta["detail"] = coerced
+        else:
+            meta.pop("detail", None)
+    return meta
+
+
+def _coerce_detail(value: Any) -> Optional[str]:
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        mapped = _DETAIL_ALIASES.get(lowered)
+        if mapped:
+            return mapped
+    return None
+
+
+def _coerce_route(value: Any) -> Optional[str]:
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"fast", "heavy"}:
+            return lowered
+    return None
+
+
+def _select_route(text: str, meta: Dict[str, Any], preferred: Optional[str]) -> str:
+    try:
+        route = _ARCHITECT.scheduler.route(text, meta)
+    except Exception:
+        logger.exception("route selection failed; defaulting to heavy")
+        route = "heavy"
+    if preferred:
+        route = preferred
+    detail = (meta or {}).get("detail")
+    if detail == "deep":
+        route = "heavy"
+    return "heavy" if route == "heavy" else "fast"
+
+
+def _run_sync_interaction(text: str, meta: Dict[str, Any], route: str) -> Tuple[str, str, Dict[str, Any]]:
+    effective = "heavy" if route == "heavy" else "fast"
+    _ARCHITECT._persist_entry("user", text, meta)
+    _record_message("user", text)
+
+    if text.strip().lower() == "ping":
+        reply_local = "ping"
+        _ARCHITECT._persist_entry("assistant", reply_local, {"route": effective})
+        _record_message("assistant", reply_local)
+        _record_session(text, reply_local, effective)
+        return effective, reply_local, {"route": effective}
+
+    reply_meta: Dict[str, Any] = {"route": effective}
+    try:
+        if effective == "fast":
+            reply_local = _ARCHITECT.scheduler.fast(text, meta)
+            reply_meta["route"] = "fast"
+        else:
+            reply_local, heavy_meta = _ARCHITECT.scheduler.heavy_with_meta(text, meta)
+            reply_meta.update(heavy_meta)
+    except Exception:
+        logger.exception("scheduler %s failed; using outline", effective)
+        reply_local = _ARCHITECT.scheduler.outline_fallback(text, reason="exception")
+        reply_meta.update({"fallback": "outline", "reason": "exception"})
+        try:
+            _ARCHITECT.scheduler._record_outline_fallback("exception")
+        except Exception:
+            pass
+    reply_local = (reply_local or "").strip() or _synthesize_reply(text)
+    reply_local = _ARCHITECT.scheduler.ensure_identity_public(reply_local)
+    _ARCHITECT._persist_entry("assistant", reply_local, {"route": effective})
+    _record_message("assistant", reply_local)
+    _record_session(text, reply_local, effective)
+    return effective, reply_local, reply_meta
+
+
+def _record_session(prompt: str, final: str, route: str) -> None:
+    try:
+        ark_memory.record_session(
+            prompt=prompt,
+            plan={"plan": f"route:{route}"},
+            steps=[],
+            final=final,
+            tags=["process", route],
+        )
+    except Exception:
+        logger.debug("ark_memory record_session failed", exc_info=True)
+
+
+def _process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    started = time.monotonic()
+    mode_label = "unknown"
+    request_id: Optional[str] = None
+    try:
+        if not isinstance(payload, dict):
+            raise NomisHTTPError(422, "Invalid payload")
+        text = payload.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise NomisHTTPError(422, "Field 'text' is required")
+
+        request_id = payload.get("request_id")
+        if isinstance(request_id, str) and request_id in _PROCESS_CACHE:
+            cached = dict(_PROCESS_CACHE[request_id])
+            cached["idempotent"] = True
+            cached_route = str(cached.get("route") or "fast")
+            _record_idempotent_hit("/process")
+            _record_request_metric(
+                "/process",
+                cached_route,
+                0.0,
+                idempotent="true",
+                status="ok",
+                code=HTTPStatus.OK,
+            )
+            structured_logging.log_event(
+                "process_complete",
+                component="nomis.process",
+                route="/process",
+                mode=cached_route,
+                idempotent=True,
+                request_id=request_id,
+                session_id=cached.get("session_id"),
+                latency_ms=0,
+                result_bytes=len((cached.get("text") or "").encode("utf-8", errors="ignore")),
+            )
+            return cached
+
+        meta = _coerce_meta(payload.get("meta") or payload.get("metadata"))
+        detail_value = _coerce_detail(payload.get("detail"))
+        if detail_value:
+            meta["detail"] = detail_value
+        preferred = _coerce_route(payload.get("path") or payload.get("route"))
+
+        route = _select_route(text, meta, preferred)
+        route, reply, reply_meta = _run_sync_interaction(text, meta, route)
+        mode_label = route
+        session_id = str(uuid.uuid4())
+        response = {
+            "ok": True,
+            "route": route,
+            "text": reply,
+            "final": reply,
+            "session_id": session_id,
+            "idempotent": False,
+        }
+        if reply_meta:
+            response["meta"] = reply_meta
+
+        if isinstance(request_id, str):
+            _PROCESS_CACHE[request_id] = dict(response)
+
+        try:
+            ark_memory.record_session(
+                prompt=text,
+                plan={"plan": f"route:{route}"},
+                steps=[],
+                final=reply,
+                tags=["process", route],
+            )
+        except Exception:
+            logger.debug("ark_memory record_session failed", exc_info=True)
+
+        elapsed = time.monotonic() - started
+        _record_request_metric(
+            "/process",
+            mode_label,
+            elapsed,
+            idempotent="false",
+            status="ok",
+            code=HTTPStatus.OK,
+        )
+        structured_logging.log_event(
+            "process_complete",
+            component="nomis.process",
+            route="/process",
+            mode=mode_label,
+            idempotent=False,
+            request_id=request_id,
+            session_id=session_id,
+            latency_ms=int(elapsed * 1000),
+            result_bytes=len((reply or "").encode("utf-8", errors="ignore")),
+            fallback=(reply_meta or {}).get("fallback"),
+        )
+        return response
+    except NomisHTTPError as exc:
+        _record_request_metric(
+            "/process",
+            mode_label or "error",
+            time.monotonic() - started,
+            idempotent="false",
+            status="error",
+            code=exc.status,
+        )
+        setattr(exc, "_nomis_metrics_recorded", True)
+        raise
+    except Exception:
+        _record_request_metric(
+            "/process",
+            mode_label or "error",
+            time.monotonic() - started,
+            idempotent="false",
+            status="error",
+            code=HTTPStatus.INTERNAL_SERVER_ERROR,
+        )
+        raise
+
+
+def _ark_chat_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise NomisHTTPError(422, "Invalid payload")
+
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise NomisHTTPError(422, "Field 'text' is required")
+
+    reply = _sse_sanitize(text.strip()) or "Ark online"
+    _record_message("ark_user", text)
+    _record_message("ark_assistant", reply)
+    return {"ok": True, "final": reply, "text": reply, "route": "ark"}
+
+
+def _execute_agent_op(op: Dict[str, Any]) -> Dict[str, Any]:
+    tool = op.get("tool")
+    if tool == "mem_code_add":
+        text = op.get("text", "")
+        role = op.get("role", "note")
+        meta = op.get("meta") or {}
+        scope = op.get("scope")
+        if scope is not None and "scope" not in meta:
+            meta = {**meta, "scope": scope}
+        return code_memory.mem_code_add(text=text, meta=meta, role=role)
+    if tool == "mem_code_recent":
+        n = op.get("n") or op.get("k") or op.get("count") or 5
+        return code_memory.mem_code_recent(int(n))
+    if tool == "mem_code_search":
+        q = op.get("q") or op.get("query") or ""
+        k = op.get("k") or op.get("topk") or 5
+        return code_memory.mem_code_search(q, int(k))
+    if tool == "ark_memory_recall":
+        return ark_memory.ark_memory_recall(op)
+    raise NomisHTTPError(400, f"Unsupported tool: {tool}")
+
+
+class NomisHandler(BaseHTTPRequestHandler):
+    server_version = "NomisHTTP/0.1"
+
+    def _send_json(self, data: Dict[str, Any], status: int = HTTPStatus.OK) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_static(self, relative: Path) -> None:
+        target = (WEB_DIR / relative).resolve()
+        try:
+            target.relative_to(WEB_DIR)
+        except ValueError:
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+            return
+        if not target.exists() or not target.is_file():
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+            return
+        payload = target.read_bytes()
+        mime, _ = mimetypes.guess_type(str(target))
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", mime or "application/octet-stream")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, fmt: str, *args: Any) -> None:  # pragma: no cover
+        if os.getenv("NOMIS_HTTP_QUIET", "0") == "1":
+            return
+        super().log_message(fmt, *args)
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "content-type, accept")
+        self.end_headers()
+
+    # ---------------- GET -----------------
+    def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path in ("/chat", "/chat.html"):
+                self._send_static(Path("chat.html"))
+                return
+            if parsed.path.startswith("/assets/"):
+                self._send_static(Path(parsed.path.lstrip("/")))
+                return
+                body = _generate_metrics_body()
+                if body is None:
+                    self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+                    return
+                self.send_response(HTTPStatus.OK)
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                self._send_json(response)
+                status_label = "ok" if bool(response.get("ok", True)) else "error"
+                _record_agent_task(elapsed, status_label)
+                _record_request_metric(
+                    "/agent",
+                    "code",
+                    elapsed,
+                    status=status_label,
+                    code=HTTPStatus.OK if status_label == "ok" else HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
+                return
+
+            if parsed.path == "/agent/run":
+                started = time.monotonic()
+                try:
+                    text = payload.get("text") if isinstance(payload, dict) else None
+                    if not isinstance(text, str) or not text.strip():
+                        raise NomisHTTPError(422, "Field 'text' is required")
+                    result = run_agent(text)
+                except NomisHTTPError as exc:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=exc.status,
+                    )
+                    setattr(exc, "_nomis_metrics_recorded", True)
+                    raise
+                except Exception:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                self._send_json(result)
+                status_label = "ok" if bool(result.get("ok", True)) else "error"
+                _record_agent_task(elapsed, status_label)
+                _record_request_metric(
+                    "/agent",
+                    "code",
+                    elapsed,
+                    status=status_label,
+                    code=HTTPStatus.OK if status_label == "ok" else HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
+                return
+
+            if parsed.path == "/ark/chat":
+                response = _ark_chat_payload(payload)
+                self._send_json(response)
+                return
+
+            if parsed.path == "/agent/run/stream":
+                started = time.monotonic()
+                try:
+                    text = payload.get("text") if isinstance(payload, dict) else None
+                    if not isinstance(text, str) or not text.strip():
+                        raise NomisHTTPError(422, "Field 'text' is required")
+                    body = _build_agent_stream_body(text)
+                except NomisHTTPError as exc:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=exc.status,
+                    )
+                    setattr(exc, "_nomis_metrics_recorded", True)
+                    raise
+                except Exception:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                _record_agent_task(elapsed, "ok")
+                _record_request_metric(
+                    "/agent",
+                    "code",
+                    elapsed,
+                    status="ok",
+                    code=HTTPStatus.OK,
+                )
+                return
+
+            self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+        except NomisHTTPError as exc:
+            self._send_json({"detail": exc.detail}, status=exc.status)
+
+
+def serve(host: str = "127.0.0.1", port: int = 8090) -> None:
+    server = ThreadingHTTPServer((host, port), NomisHandler)
+    print(f"Nomis HTTP server listening on http://{host}:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:  # pragma: no cover
+        pass
+    finally:
+        server.server_close()
+
+
+async def _asgi_send_json(send, payload: Dict[str, Any], status: int = 200) -> None:
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json; charset=utf-8"),
+                (b"access-control-allow-origin", b"*"),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+async def _asgi_send_static(send, relative: Path) -> None:
+    target = (WEB_DIR / relative).resolve()
+    try:
+        target.relative_to(WEB_DIR)
+    except ValueError:
+        await _asgi_send_json(send, {"detail": "Not Found"}, status=HTTPStatus.NOT_FOUND)
+        return
+    if not target.exists() or not target.is_file():
+        await _asgi_send_json(send, {"detail": "Not Found"}, status=HTTPStatus.NOT_FOUND)
+        return
+    payload = target.read_bytes()
+    mime, _ = mimetypes.guess_type(str(target))
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [
+                (b"content-type", (mime or "application/octet-stream").encode("utf-8")),
+                (b"content-length", str(len(payload)).encode("ascii")),
+                (b"access-control-allow-origin", b"*"),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": payload})
+
+
+async def _nomis_core_app(scope, receive, send):  # ASGI-compatible shim for uvicorn
+    if scope.get("type") != "http":
+        await send({"type": "http.response.start", "status": 500, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+        return
+
+    method = scope.get("method", "GET").upper()
+    path = scope.get("path", "")
+    query = parse_qs((scope.get("query_string") or b"").decode("utf-8"))
+
+    async def read_body() -> Dict[str, Any]:
+        chunks: List[bytes] = []
+        while True:
+            message = await receive()
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body"):
+                break
+        data = b"".join(chunks)
+        if not data:
+            return {}
+        try:
+            return json.loads(data.decode("utf-8"))
+        except json.JSONDecodeError:
+            raise NomisHTTPError(400, "Invalid JSON")
+
+    try:
+        if method == "OPTIONS":
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 204,
+                    "headers": [
+                        (b"access-control-allow-origin", b"*"),
+                        (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
+                        (b"access-control-allow-headers", b"content-type, accept"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        if method == "GET":
+            if path in ("/chat", "/chat.html"):
+                await _asgi_send_static(send, Path("chat.html"))
+                return
+            if path.startswith("/assets/"):
+                await _asgi_send_static(send, Path(path.lstrip("/")))
+                return
+                        logger.exception("/process/sse async worker failed", exc_info=True)
+                        error_exc = NomisHTTPError(500, "Internal error")
+                        break
+
+                if error_exc is not None:
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": _encode_sse_event(
+                                "final",
+                                {"ok": False, "detail": error_exc.detail, "status": error_exc.status},
+                            ),
+                            "more_body": True,
+                        }
+                    )
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": _encode_sse_event("done", {"ok": False}),
+                            "more_body": False,
+                        }
+                    )
+                    return
+
+                elapsed = time.monotonic() - started
+                result = result or {}
+                text_out = str(result.get("text") or result.get("final") or "")
+                response_meta = result.get("meta") or {}
+
+                for chunk in _ARCHITECT.scheduler._chunk_for_stream(text_out):
+                    if chunk:
+                        await send(
+                            {
+                                "type": "http.response.body",
+                                "body": _encode_sse_event("token", chunk),
+                                "more_body": True,
+                            }
+                        )
+
+                if response_meta.get("fallback") == "outline":
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": _encode_sse_event(
+                                "outline",
+                                {"text": text_out, "reason": response_meta.get("reason")},
+                            ),
+                            "more_body": True,
+                        }
+                    )
+
+                final_payload = dict(result)
+                final_payload["took_ms"] = int(elapsed * 1000)
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": _encode_sse_event("final", final_payload),
+                        "more_body": True,
+                    }
+                )
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": _encode_sse_event("done", {"ok": True}),
+                        "more_body": False,
+                    }
+                )
+                return
+            if path == "/memory/upload":
+                if not isinstance(payload, dict):
+                    raise NomisHTTPError(422, "Invalid payload")
+                filename = payload.get("filename") or payload.get("name") or "document"
+                text = payload.get("text")
+                if not isinstance(text, str) or not text.strip():
+                    raise NomisHTTPError(422, "Field 'text' is required")
+                size_bytes = payload.get("size_bytes")
+                try:
+                    size_val = int(size_bytes) if size_bytes is not None else None
+                except Exception:
+                    size_val = None
+                tags = payload.get("tags") if isinstance(payload.get("tags"), list) else None
+                ingest_result, chunks = _ingest_document(str(filename), text, size_val, tags)
+                response = _handle_memory_upload(payload)
+                await _asgi_send_json(send, response)
+                return
+            if path == "/documents/summarize":
+                response = _handle_document_summary(payload)
+                await _asgi_send_json(send, response)
+                return
+            if path == "/agent":
+                started = time.monotonic()
+                try:
+                    if not isinstance(payload, dict) or "ops" not in payload:
+                        raise NomisHTTPError(422, "Field 'ops' is required")
+                    ops = payload.get("ops") if isinstance(payload, dict) else None
+                    response = _run_agent_ops_safely(ops if isinstance(ops, list) else [])
+                except NomisHTTPError as exc:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=exc.status,
+                    )
+                    setattr(exc, "_nomis_metrics_recorded", True)
+                    raise
+                except Exception:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                await _asgi_send_json(send, response)
+                status_label = "ok" if bool(response.get("ok", True)) else "error"
+                _record_agent_task(elapsed, status_label)
+                _record_request_metric(
+                    "/agent",
+                    "code",
+                    elapsed,
+                    status=status_label,
+                    code=HTTPStatus.OK if status_label == "ok" else HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
+                return
+            if path == "/agent/run":
+                started = time.monotonic()
+                try:
+                    text = payload.get("text") if isinstance(payload, dict) else None
+                    if not isinstance(text, str) or not text.strip():
+                        raise NomisHTTPError(422, "Field 'text' is required")
+                    result = run_agent(text)
+                except NomisHTTPError as exc:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=exc.status,
+                    )
+                    setattr(exc, "_nomis_metrics_recorded", True)
+                    raise
+                except Exception:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                await _asgi_send_json(send, result)
+                status_label = "ok" if bool(result.get("ok", True)) else "error"
+                _record_agent_task(elapsed, status_label)
+                _record_request_metric(
+                    "/agent",
+                    "code",
+                    elapsed,
+                    status=status_label,
+                    code=HTTPStatus.OK if status_label == "ok" else HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
+                return
+            if path == "/ark/chat":
+                await _asgi_send_json(send, _ark_chat_payload(payload))
+                return
+            if path == "/agent/run/stream":
+                started = time.monotonic()
+                try:
+                    text = payload.get("text") if isinstance(payload, dict) else None
+                    if not isinstance(text, str) or not text.strip():
+                        raise NomisHTTPError(422, "Field 'text' is required")
+                    body = _build_agent_stream_body(text)
+                except NomisHTTPError as exc:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=exc.status,
+                    )
+                    setattr(exc, "_nomis_metrics_recorded", True)
+                    raise
+                except Exception:
+                    elapsed = time.monotonic() - started
+                    _record_agent_task(elapsed, "error")
+                    _record_request_metric(
+                        "/agent",
+                        "code",
+                        elapsed,
+                        status="error",
+                        code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                    )
+                    raise
+                elapsed = time.monotonic() - started
+                await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"text/event-stream")]})
+                await send({"type": "http.response.body", "body": body})
+                _record_agent_task(elapsed, "ok")
+                _record_request_metric("/agent", "code", elapsed, status="ok", code=HTTPStatus.OK)
+                return
+            raise NomisHTTPError(404, "Not Found")
+
+        raise NomisHTTPError(405, "Method Not Allowed")
+    except NomisHTTPError as exc:
+        if not getattr(exc, "_nomis_metrics_recorded", False):
+            route_label = path if isinstance(path, str) and path else "unknown"
+            _record_request_metric(
+                route_label,
+                "error",
+                0.0,
+                status="error",
+                code=exc.status,
+            )
+        await _asgi_send_json(send, {"detail": exc.detail}, status=exc.status)
+
+
+_legacy_app = _nomis_core_app
+
+
+def _normalize_hits(res: Dict[str, Any], k: Optional[int] = None) -> Dict[str, List[Dict[str, Any]]]:
+    hits = (res or {}).get("hits")
+    if isinstance(hits, dict) and "hits" in hits:
+        hits = hits["hits"]
+    elif hits is None:
+        hits = []
+    elif not isinstance(hits, list):
+        hits = [hits]
+
+    normalized: List[Dict[str, Any]] = []
+    for item in hits:
+        if isinstance(item, dict):
+            normalized.append(item)
+        else:
+            normalized.append({"text": str(item)})
+
+    if k is not None:
+        try:
+            limit = max(0, int(k))
+        except Exception:
+            limit = 0
+        if limit:
+            normalized = normalized[:limit]
+    return {"hits": normalized}
+
+
+def _mem_phrase_tolerant(q: str) -> str:
+    if not isinstance(q, str):
+        return ""
+    q = q.strip()
+    if not q:
+        return q
+    if len(q) >= 2 and q[0] == q[-1] == '"':
+        return q
+    upper = q.upper()
+    if any(token in upper for token in (" OR ", " AND ", " NOT ")):
+        return q
+    needs_quote = any(ch.isspace() for ch in q) or any(ch in q for ch in ("-", ":"))
+    if needs_quote:
+        inner = q.replace('"', '""')
+        return f'"{inner}"'
+    return q
+
+
+def _mem_search_impl(q: str, k: int) -> List[Dict[str, Any]]:
+    try:
+        k_int = int(k)
+    except Exception:
+        k_int = 10
+    op = {"tool": "mem_code_search", "q": _mem_phrase_tolerant(q), "k": k_int, "_k_request": k_int}
+    result = _run_tool(op) or {}
+    if result.get("ok", True) is False:
+        raise RuntimeError(result.get("error", "mem_code_search failed"))
+    hits = result.get("hits")
+    if hits is None:
+        return []
+    if isinstance(hits, list):
+        return hits
+    return _normalize_hits(result, k_int).get("hits", [])
+
+
+def _shim_process_handler(payload: Dict[str, Any]) -> Dict[str, Any]:
+    response = _process_payload(payload)
+    if not isinstance(response, dict):
+        return response
+    text = response.get("text") or ""
+    is_idempotent = bool(response.get("idempotent"))
+    prompt_text = ""
+    if isinstance(payload, dict):
+        raw_prompt = payload.get("text")
+        if isinstance(raw_prompt, str):
+            prompt_text = raw_prompt.strip()
+
+    if prompt_text and not is_idempotent:
+        try:
+            _run_tool(
+                {
+                    "tool": "mem_code_add",
+                    "text": prompt_text,
+                    "role": "user",
+                    "meta": {"source": "process_prompt", "route": response.get("route")},
+                }
+            )
+        except Exception:
+            pass
+
+    if text and not is_idempotent:
+        try:
+            _run_tool({"tool": "mem_code_add", "text": text, "meta": {"source": "process"}})
+        except Exception:
+            pass
+    return response
+
+
+app = make_router(
+    _legacy_app,
+    run_tool=_run_tool,
+    mem_search=_mem_search_impl,
+    process_handler=_shim_process_handler,
+)
+
+
+if __name__ == "__main__":
+    host = os.getenv("NOMIS_HOST", "127.0.0.1")
+    port = int(os.getenv("NOMIS_PORT", "8090"))
+    serve(host, port)
+
+        # --- FIXED METRICS ENDPOINT (placeholder when disabled) ---
+            body = _generate_metrics_body()
+            # Если метрики отключены — вернуть простую заглушку, чтобы Prometheus не спамил 404
+            if not body:
+                text = b"# Nomis metrics placeholder\nnomis_up 1\n"
+                await send({
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": [
+                        (b"content-type", b"text/plain; charset=utf-8"),
+                        (b"cache-control", b"no-cache"),
+                        (b"access-control-allow-origin", b"*"),
+                        (b"content-length", str(len(text)).encode("ascii")),
+                    ],
+                })
+                await send({"type": "http.response.body", "body": text})
+                return
+
+            await send({
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [

@@ -1,0 +1,166 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "title": "Nomis: Health & Latency",
+  "uid": "nomis-main",
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "5s",
+  "tags": ["nomis", "observability"],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Availability & Health",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "up (nomis)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 0, "y": 1, "w": 6, "h": 6 },
+      "targets": [
+        { "expr": "up{job=\"nomis\"}", "legendFormat": "up" }
+      ],
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "textMode": "auto",
+        "fieldOptions": { "defaults": { "mappings": [], "thresholds": { "mode":"absolute", "steps":[{"color":"red","value":0},{"color":"green","value":1}] } }, "overrides": [] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "degraded",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 6, "y": 1, "w": 6, "h": 6 },
+      "targets": [ { "expr": "nomis_ready_degraded", "legendFormat": "degraded" } ],
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "textMode": "auto",
+        "fieldOptions": { "defaults": { "mappings": [], "thresholds": { "mode":"absolute", "steps":[{"color":"red","value":0},{"color":"green","value":1}]} }, "overrides": [] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "FAISS lag",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 12, "y": 1, "w": 6, "h": 6 },
+      "targets": [ { "expr": "nomis_faiss_lag_entries", "legendFormat": "lag" } ],
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "textMode": "auto",
+        "fieldOptions": { "defaults": { "mappings": [], "thresholds": { "mode":"absolute", "steps":[{"color":"green","value":0},{"color":"red","value":1}]} }, "overrides": [] }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Idempotency ratio",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 18, "y": 1, "w": 6, "h": 6 },
+      "targets": [
+        { "expr": "sum(rate(nomis_requests_total{idempotent=\"true\",route=\"/process\"}[5m])) / clamp_min(sum(rate(nomis_requests_total{route=\"/process\"}[5m])), 1e-9)", "legendFormat": "ratio" }
+      ],
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "colorMode": "value",
+        "textMode": "auto"
+      }
+    },
+
+    {
+      "type": "row",
+      "title": "Traffic & Latency",
+      "gridPos": { "x": 0, "y": 7, "w": 24, "h": 1 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests rate (/process)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (mode,idempotent) (rate(nomis_requests_total{route=\"/process\"}[5m]))", "legendFormat": "{{mode}} idemp={{idempotent}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 latency (seconds, /process)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(nomis_request_duration_seconds_bucket{route=\"/process\"}[5m])))",
+          "legendFormat": "p95 all"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(nomis_request_duration_seconds_bucket{route=\"/process\",mode=\"fast\"}[5m])))",
+          "legendFormat": "p95 fast"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+
+    {
+      "type": "row",
+      "title": "Persona & Build",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 1 },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Persona version (last seen)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 0, "y": 17, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "max by (version) (nomis_persona_info)", "legendFormat": "{{version}}" }
+      ],
+      "options": { "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value", "colorMode": "none" }
+    },
+    {
+      "type": "timeseries",
+      "title": "Outline fallbacks (rate)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 8, "y": 17, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "rate(nomis_outline_fallbacks_total[5m])", "legendFormat": "fallbacks" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "FAISS rebuilds (rate)",
+      "datasource": "${DS_PROMETHEUS}",
+      "gridPos": { "x": 16, "y": 17, "w": 8, "h": 6 },
+      "targets": [
+        { "expr": "rate(nomis_faiss_rebuilds_total[5m])", "legendFormat": "rebuilds" }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "query": "prometheus",
+        "hide": 0,
+        "current": {}
+      }
+    ]
+  }
+}

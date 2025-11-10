@@ -1,6 +1,9 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+import textwrap
+
 fp = pathlib.Path("core/response_scheduler.py")
-s  = fp.read_text(encoding="utf-8")
+s = fp.read_text(encoding="utf-8")
 
 # Если наш monkey-patch уже есть — заменим только heavy_stream на outline-only
 start = s.find("# ====== MONKEY-PATCH BEGIN (heavy_stream) ======")
@@ -22,7 +25,8 @@ if start != -1:
             except Exception:
                 yield (self.heavy(query, meta) or "Нет ответа")
         """).rstrip(),
-        s, count=1
+        s,
+        count=1,
     )
 else:
     # если вдруг маркера нет, в конец файла добавим компактную версию монки-патча

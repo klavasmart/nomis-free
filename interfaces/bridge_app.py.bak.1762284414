@@ -1,0 +1,104 @@
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+from starlette.responses import JSONResponse, PlainTextResponse
+from pathlib import Path
+from typing import Optional
+import time, re, json, traceback
+
+# legacy-приложение монтируем под /legacy
+from interfaces.nomis_service import app as legacy_app
+
+# Мозг: реальный или заглушка
+try:
+    from core.brain import NomisBrain
+except Exception:
+    class NomisBrain:  # stub
+        def think(self, text: str, trace: bool=False):
+            return {"text": f"Nomis (stub): {text}",
+                    "route": {"layer":"base","tags":["fast-path"],"archetype_bias":{"nomis":0.6,"loki":0.2,"coder":0.2}},
+                    "reflection": {"layer":"base","snippets_used":0}}
+
+brain = NomisBrain()
+
+def call_brain(text: str, trace: bool=False):
+    for name in ("think","converse","chat","__call__","respond","reply","process","generate","run","talk"):
+        fn = getattr(brain, name, None)
+        if callable(fn):
+            try:
+                return fn(text, trace=trace)
+            except TypeError:
+                try:
+                    return fn(text)
+                except Exception:
+                    continue
+    return {"text": f"[bridge] echo: {text}"}
+
+def _ensure_dir(p: Path):
+    p.parent.mkdir(parents=True, exist_ok=True)
+
+def _dump_payload(prefix: str, content: str) -> str:
+    path = Path('logs/bridge_payloads')/f"{int(time.time())}_{prefix}.txt"
+    _ensure_dir(path); path.write_text(content, encoding='utf-8', errors='ignore')
+    return str(path)
+
+def _to_text(obj) -> str:
+    if obj is None: return ""
+    if isinstance(obj, str): return obj
+    if isinstance(obj, dict): return obj.get("text") or obj.get("output") or json.dumps(obj, ensure_ascii=False)
+    return str(obj)
+
+def _clean(text: str, limit: int=800, dump: Optional[str]=None) -> str:
+    t = text.strip()
+    # Скрыть «Воспоминания Nomis: …»
+    t = re.sub(r"(?s)Воспоминания Nomis:.*?(?=\n\S|\Z)",
+               "[…воспоминания скрыты — см. полный дамп…]", t, count=1)
+    # Убрать чрезмерные пустые строки
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    # Обрезать по длине
+    if limit and len(t) > limit:
+        suffix = f"… [+см. {dump}]" if dump else "…"
+        t = t[:limit].rstrip() + suffix
+    return t
+
+app = FastAPI(title="Nomis Bridge")
+app.mount("/legacy", legacy_app)
+
+class ChatIn(BaseModel):
+    input: str
+    trace: bool = False
+    raw: bool = False
+    limit: int = 800  # можно переопределить в запросе
+
+@app.get("/health")
+def health():
+    return {"status":"ok"}
+
+@app.get("/metrics")
+def metrics_proxy():
+    # метрики доступнее через /legacy/metrics у старого приложения
+    return PlainTextResponse("# use /legacy/metrics\n", status_code=404)
+
+@app.post("/chat")
+def chat(ci: ChatIn):
+    try:
+        raw_obj = call_brain(ci.input, trace=ci.trace)
+        raw_text = _to_text(raw_obj)
+    except Exception as e:
+        return JSONResponse({"error":"brain_call_failed","detail":str(e),
+                             "traceback": traceback.format_exc()}, status_code=500)
+
+    dump_path = _dump_payload("chat", raw_text)
+
+    if ci.raw:
+        # отдать как есть
+        route = raw_obj.get('route') if isinstance(raw_obj, dict) else getattr(raw_obj, 'route', None)
+        reflection = raw_obj.get('reflection') if isinstance(raw_obj, dict) else getattr(raw_obj, 'reflection', None)
+        archetype = raw_obj.get('archetype') if isinstance(raw_obj, dict) else getattr(raw_obj, 'archetype', None)
+        return {"output": raw_text, "route": route, "reflection": reflection, "archetype": archetype, "_dump": dump_path}
+
+    cleaned = _clean(raw_text, limit=ci.limit, dump=dump_path)
+    route = raw_obj.get('route') if isinstance(raw_obj, dict) else getattr(raw_obj, 'route', None)
+    reflection = raw_obj.get('reflection') if isinstance(raw_obj, dict) else getattr(raw_obj, 'reflection', None)
+    archetype = raw_obj.get('archetype') if isinstance(raw_obj, dict) else getattr(raw_obj, 'archetype', None)
+    return {"output": cleaned, "route": route, "reflection": reflection, "archetype": archetype, "_dump": dump_path}

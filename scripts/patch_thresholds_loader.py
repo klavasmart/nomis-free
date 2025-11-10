@@ -1,13 +1,20 @@
-import pathlib, re, textwrap
+import pathlib
+import re
+
 ap = pathlib.Path("interfaces/adapter_webhook.py")
-s  = ap.read_text(encoding="utf-8")
+s = ap.read_text(encoding="utf-8")
 
 # гарантируем ROOT
 if "ROOT =" not in s:
-    s = s.replace("app = FastAPI()", "app = FastAPI()\nimport pathlib\nROOT = pathlib.Path(__file__).resolve().parents[1]")
+    s = s.replace(
+        "app = FastAPI()",
+        "app = FastAPI()\nimport pathlib\nROOT = pathlib.Path(__file__).resolve().parents[1]",
+    )
 
 # вставим/обновим _load_thresholds()
-pat = re.compile(r"\ndef\s+_load_thresholds\s*\(\)\s*:[\s\S]*?(?=\n@\w|\napp\.include_router|\Z)", re.M)
+pat = re.compile(
+    r"\ndef\s+_load_thresholds\s*\(\)\s*:[\s\S]*?(?=\n@\w|\napp\.include_router|\Z)", re.M
+)
 block = """
 def _load_thresholds():
     import yaml
@@ -26,17 +33,18 @@ def _load_thresholds():
     return d
 """
 if pat.search(s):
-    s = pat.sub("\n"+block+"\n", s)
+    s = pat.sub("\n" + block + "\n", s)
 else:
     # добавим перед первыми маршрутами
     insert_at = s.find("\n@")
-    s = s[:insert_at] + "\n"+block+"\n" + s[insert_at:]
+    s = s[:insert_at] + "\n" + block + "\n" + s[insert_at:]
 
 # /core/thresholds для отладки
 if '@core_router.get("/thresholds")' not in s:
     # если core_router нет — добавим
     if "core_router = APIRouter" not in s:
-        s = s.replace("app = FastAPI()", "app = FastAPI()\ncore_router = APIRouter(prefix=\"/core\")")
+        s = s.replace(
+            "app = FastAPI()", 'app = FastAPI()\ncore_router = APIRouter(prefix="/core")')
     s += """
 @core_router.get("/thresholds")
 def core_thresholds():

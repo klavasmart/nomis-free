@@ -23,7 +23,7 @@ while True:
             break
 
         response = llm(user_input)
-        print("Nomis:", response.get('text', '[Нет текста в ответе]'))
+        print("Nomis:", response.get("text", "[Нет текста в ответе]"))
 
     except KeyboardInterrupt:
         print("\nВыход по Ctrl+C.")

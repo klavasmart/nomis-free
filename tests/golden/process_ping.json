@@ -1,0 +1,10 @@
+{
+  "final": "ping",
+  "idempotent": false,
+  "meta": {
+    "route": "fast"
+  },
+  "ok": true,
+  "route": "fast",
+  "text": "ping"
+}
