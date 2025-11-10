@@ -1,2 +1,0 @@
-nohup: ignoring input
-ERROR:    Error loading ASGI app. Could not import module "interfaces.bridge_app".

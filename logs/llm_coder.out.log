@@ -1,6 +1,0 @@
-INFO:     127.0.0.1:56586 - "GET /v1/models HTTP/1.1" 200 OK
-INFO:     127.0.0.1:36138 - "GET /v1/models HTTP/1.1" 200 OK
-INFO:     127.0.0.1:36142 - "GET /v1/models HTTP/1.1" 200 OK
-INFO:     127.0.0.1:36144 - "GET /v1/models HTTP/1.1" 200 OK
-INFO:     127.0.0.1:55588 - "GET /v1/models HTTP/1.1" 200 OK
-INFO:     127.0.0.1:51188 - "GET /v1/models HTTP/1.1" 200 OK
