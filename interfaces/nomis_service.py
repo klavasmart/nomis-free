@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -22,6 +23,64 @@ from memory import ark_memory
 # ---------------------------------------------------------------------------
 _MESSAGE_LOG: Deque[Dict[str, Any]] = deque(maxlen=256)
 _PROCESS_CACHE: Dict[str, Dict[str, Any]] = {}
+
+_SANITIZE_RE = re.compile(
+    r"(?:<\|?im[_-]?end\|?>|<\|?im[_-]?start\|?>|<<|>>|【\d+†[^】]*】)",
+    re.IGNORECASE,
+)
+
+
+def _sse_sanitize(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = _SANITIZE_RE.sub("", text)
+    cleaned = cleaned.replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned
+
+
+def _split_lines_append(buf: List[str], chunk: str) -> List[str]:
+    piece = _sse_sanitize(chunk)
+    if not buf:
+        buf.append("")
+    buf[0] += piece
+    lines = buf[0].split("\n")
+    buf[0] = lines.pop() if lines else ""
+    return lines
+
+
+def _truncate_line(line: str, limit: int = 240) -> str:
+    if len(line) <= limit:
+        return line
+    return line[: limit - 3] + "..."
+
+
+def _agent_extract_text(obj: Dict[str, Any] | None) -> str:
+    if not isinstance(obj, dict):
+        return ""
+
+    candidates: List[Any] = []
+    candidates.append(obj.get("text"))
+    candidates.append(obj.get("output"))
+    candidates.append(obj.get("final"))
+    candidates.append(obj.get("content"))
+
+    delta = obj.get("delta")
+    if isinstance(delta, dict):
+        candidates.append(delta.get("text"))
+        candidates.append(delta.get("content"))
+    elif isinstance(delta, str):
+        candidates.append(delta)
+
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate.strip():
+            return _sse_sanitize(candidate)
+        if isinstance(candidate, list):
+            joined = " ".join(str(item) for item in candidate if item)
+            if joined.strip():
+                return _sse_sanitize(joined)
+
+    return ""
 
 _CODE_MEMORY_DB = Path(os.getenv("CODE_MEMORY_SQLITE", "memory/code_retrieval.sqlite"))
 _CODE_MEMORY_MIGRATION = Path("scripts/sql/001_codemory_fts5.sql")
@@ -100,7 +159,7 @@ def _core_status_payload() -> Dict[str, Any]:
         "ts": _ts(),
         "cwd": str(Path.cwd()),
         "model": os.getenv("NOMIS_MODEL", "nomis"),
-        "llm_url": os.getenv("LLM_URL", ""),
+        "llm_url": os.getenv("LLM_URL", "http://127.0.0.1:8010/v1"),
     }
 
 
@@ -137,16 +196,28 @@ def _prepare_op_for_mem_code_search(op: Dict[str, Any]) -> Dict[str, Any]:
 
 def _run_agent_ops_safely(ops: List[Any]) -> Dict[str, Any]:
     steps: List[Dict[str, Any]] = []
+    finals: List[str] = []
     for op in (ops or []):
         tool = (op or {}).get("tool")
         try:
             base_op = op if isinstance(op, dict) else {}
             prepared = _prepare_op_for_mem_code_search(base_op)
             result = _run_tool(prepared)
+            if isinstance(result, dict):
+                text = _agent_extract_text(result)
+                if text:
+                    finals.append(text)
+            elif isinstance(result, str):
+                text = _sse_sanitize(result)
+                if text:
+                    finals.append(text)
             steps.append({"tool": tool, "result": result})
         except Exception as exc:  # pragma: no cover - defensive path
             steps.append({"tool": tool, "error": str(exc)})
-    return {"ok": True, "steps": steps, "final": "done"}
+    final_text = "\n".join(part.strip() for part in finals if part.strip()).strip()
+    if not final_text:
+        final_text = "done"
+    return {"ok": True, "steps": steps, "final": final_text}
 
 
 def _run_tool(op: Dict[str, Any]) -> Dict[str, Any]:
@@ -242,7 +313,8 @@ def _coerce_mem_search_result(tool: str, res: Dict[str, Any], op: Dict[str, Any]
         limit_int = int(limit) if limit is not None else None
     except Exception:
         limit_int = None
-    hits = _normalize_hits(res, limit_int)
+    hits_dict = _normalize_hits(res, limit_int)
+    hits = hits_dict.get("hits", [])
 
     if not hits and _looks_like_architecture_query(op.get("q")):
         arch_path = Path("docs/ARCHITECTURE.md")
@@ -265,6 +337,86 @@ def _coerce_mem_search_result(tool: str, res: Dict[str, Any], op: Dict[str, Any]
     out["hits"] = hits
     out.setdefault("ok", True)
     return out
+
+
+def _build_agent_stream_body(prompt: str) -> bytes:
+    chunks: List[str] = []
+    buffer: List[str] = [""]
+    harvested: List[str] = []
+    final_emitted = False
+    done_emitted = False
+
+    def _append(payload: Dict[str, Any]) -> None:
+        chunks.append(f"data: {json.dumps(payload, ensure_ascii=False)}\n\n")
+
+    for event, raw in run_agent_stream(prompt):
+        payload: Dict[str, Any] = dict(raw) if isinstance(raw, dict) else {}
+        payload.setdefault("event", event)
+        name = payload.get("event")
+
+        if name == "step":
+            piece = _agent_extract_text(payload)
+            if not piece:
+                continue
+            for line in _split_lines_append(buffer, piece):
+                clean = line.strip()
+                if not clean:
+                    continue
+                clean = _truncate_line(clean)
+                harvested.append(clean)
+                _append({"event": "step", "text": clean})
+            continue
+
+        if name == "final":
+            tail = _sse_sanitize(buffer[0]).strip()
+            buffer[0] = ""
+            if tail:
+                harvested.append(tail)
+                _append({"event": "step", "text": _truncate_line(tail)})
+            final_text = _agent_extract_text(payload) or "\n".join(harvested).strip()
+            final_text = _truncate_line(final_text, 512)
+            _append({"event": "final", "text": final_text})
+            final_emitted = True
+            continue
+
+        if name == "done":
+            tail = _sse_sanitize(buffer[0]).strip()
+            buffer[0] = ""
+            if tail:
+                harvested.append(tail)
+                _append({"event": "step", "text": _truncate_line(tail)})
+            if not final_emitted:
+                final_text = "\n".join(harvested).strip()
+                final_text = _truncate_line(final_text, 512)
+                _append({"event": "final", "text": final_text})
+                final_emitted = True
+            _append({"event": "done"})
+            done_emitted = True
+            continue
+
+        if name == "heartbeat":
+            _append(payload)
+            continue
+
+        if name == "start":
+            buffer[0] = ""
+            _append(payload)
+            continue
+
+        _append(payload)
+
+    if not done_emitted:
+        tail = _sse_sanitize(buffer[0]).strip()
+        if tail:
+            harvested.append(tail)
+            _append({"event": "step", "text": _truncate_line(tail)})
+        if not final_emitted:
+            final_text = "\n".join(harvested).strip()
+            final_text = _truncate_line(final_text, 512)
+            _append({"event": "final", "text": final_text})
+        _append({"event": "done"})
+
+    return "".join(chunks).encode("utf-8")
 
 
 def _looks_like_architecture_query(q: Any) -> bool:
@@ -301,6 +453,7 @@ def _process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         "ok": True,
         "route": "fast",
         "text": reply,
+        "final": reply,
         "session_id": session_id,
         "idempotent": False,
     }
@@ -438,11 +591,7 @@ class NomisHandler(BaseHTTPRequestHandler):
                 text = payload.get("text") if isinstance(payload, dict) else None
                 if not isinstance(text, str) or not text.strip():
                     raise NomisHTTPError(422, "Field 'text' is required")
-                data_chunks: List[str] = []
-                for event, obj in run_agent_stream(text):
-                    data_chunks.append(f"event: {event}\n")
-                    data_chunks.append(f"data: {json.dumps(obj, ensure_ascii=False)}\n\n")
-                body = "".join(data_chunks).encode("utf-8")
+                body = _build_agent_stream_body(text)
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Content-Length", str(len(body)))
@@ -554,11 +703,7 @@ async def _nomis_core_app(scope, receive, send):  # ASGI-compatible shim for uvi
                 text = payload.get("text") if isinstance(payload, dict) else None
                 if not isinstance(text, str) or not text.strip():
                     raise NomisHTTPError(422, "Field 'text' is required")
-                chunks: List[str] = []
-                for event, obj in run_agent_stream(text):
-                    chunks.append(f"event: {event}\n")
-                    chunks.append(f"data: {json.dumps(obj, ensure_ascii=False)}\n\n")
-                body = "".join(chunks).encode("utf-8")
+                body = _build_agent_stream_body(text)
                 await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"text/event-stream")]})
                 await send({"type": "http.response.body", "body": body})
                 return
@@ -572,7 +717,7 @@ async def _nomis_core_app(scope, receive, send):  # ASGI-compatible shim for uvi
 _legacy_app = _nomis_core_app
 
 
-def _normalize_hits(res: Dict[str, Any], k: Optional[int] = None) -> List[Dict[str, Any]]:
+def _normalize_hits(res: Dict[str, Any], k: Optional[int] = None) -> Dict[str, List[Dict[str, Any]]]:
     hits = (res or {}).get("hits")
     if isinstance(hits, dict) and "hits" in hits:
         hits = hits["hits"]
@@ -594,8 +739,8 @@ def _normalize_hits(res: Dict[str, Any], k: Optional[int] = None) -> List[Dict[s
         except Exception:
             limit = 0
         if limit:
-            return normalized[:limit]
-    return normalized
+            normalized = normalized[:limit]
+    return {"hits": normalized}
 
 
 def _mem_phrase_tolerant(q: str) -> str:
@@ -630,7 +775,7 @@ def _mem_search_impl(q: str, k: int) -> List[Dict[str, Any]]:
         return []
     if isinstance(hits, list):
         return hits
-    return _normalize_hits(result, k_int)
+    return _normalize_hits(result, k_int).get("hits", [])
 
 
 def _shim_process_handler(payload: Dict[str, Any]) -> Dict[str, Any]:
