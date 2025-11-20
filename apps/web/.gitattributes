@@ -1,5 +1,4 @@
 # === NOMIS v2 — Advanced Git LFS Rules ===
-
 # Enable Git LFS for large binary & AI artifacts
 *.gguf filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
@@ -11,8 +10,10 @@
 *.zip filter=lfs diff=lfs merge=lfs -text
 *.sqlite filter=lfs diff=lfs merge=lfs -text
 *.jsonl filter=lfs diff=lfs merge=lfs -text
-
 # Treat all text files as UTF-8 text for consistent EOLs
 * text=auto eol=lf
-
 # End of Nomis v2 LFS Attributes
+memory/embeddings.json filter=lfs diff=lfs merge=lfs -text
+memory/retrieval_index.faiss filter=lfs diff=lfs merge=lfs -text
+logs/bridge_payloads/*.txt filter=lfs diff=lfs merge=lfs -text
+bin/prometheus*/* filter=lfs diff=lfs merge=lfs -text
