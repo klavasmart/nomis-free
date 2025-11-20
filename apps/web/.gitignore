@@ -1,38 +1,83 @@
-# === NOMIS v2 CLEAN RULES ===
+# === NOMIS v2 — Advanced AI Project Ignore Rules ===
 
-# Виртуальные окружения
-.venv/
-env/
-venv/
-
-# Бинарные модели и библиотеки
+# 🧠 Core Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.pyo
+*.pyd
 *.so
-*.pt
-*.pth
-*.onnx
-*.bin
-*.gguf
 
-# Логи и временные файлы
-*.log
+# 🔮 Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# ⚙️ Build & cache
+.cache/
+*.lock
 *.tmp
 *.bak
-*.tar.gz
-*.zip
+*.swp
+*.pid
+*.log
 
-# Базы данных и память
+# 💾 Databases & memory
 *.sqlite
+*.sqlite3
+*.db
 *.jsonl
 memory/continuum_log.jsonl
 memory/embeddings.json
+memory/retrieval.*
 
-# Кеши
-__pycache__/
-*.cache/
-*.egg-info/
-.DS_Store
+# 📜 Continuum scrolls & archives
+continuum/
+continuum/*.md
+snapshots/
+archives/
 
-# IDE и системные
+# 🧩 AI Models & weights
+*.gguf
+*.bin
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+
+# 🌙 Nomis dream state data
+*.tar.gz
+*.zip
+*.bz2
+*.7z
+*.xz
+
+# 🧱 Frontend build & vendor
+node_modules/
+.next/
+dist/
+build/
+public/assets/
+
+# 🧭 IDE & system
 .vscode/
 .idea/
-logs/
+.DS_Store
+Thumbs.db
+
+# 🔐 Secrets & env
+.env
+.env.local
+.env.*
+secrets/
+keys/
+
+# 🚫 Temporary experimental files
+*.broken.bak
+*.draft
+*.old
+*.orig
+
+# End of Nomis v2 Ignore Rules
