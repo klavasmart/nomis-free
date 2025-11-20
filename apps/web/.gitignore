@@ -1,0 +1,37 @@
+# === NOMIS v2 CLEAN RULES ===
+
+# Виртуальные окружения
+.venv/
+env/
+venv/
+
+# Бинарные модели и библиотеки
+*.so
+*.pt
+*.pth
+*.onnx
+*.bin
+*.gguf
+
+# Логи и временные файлы
+*.log
+*.tmp
+*.bak
+*.tar.gz
+*.zip
+
+# Базы данных и память
+*.sqlite
+*.jsonl
+memory/continuum_log.jsonl
+memory/embeddings.json
+
+# Кеши
+__pycache__/
+*.cache/
+*.egg-info/
+.DS_Store
+
+# IDE и системные
+.vscode/
+.idea/
