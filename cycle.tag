@@ -1,1 +1,1 @@
-{"cycle_id":"evolution_003","status":"preparing","goal":"адаптивная коммуникация с внешними системами"}
+{"cycle_id":"evolution_003","status":"communicating","goal":"адаптивная коммуникация с внешними системами"}
