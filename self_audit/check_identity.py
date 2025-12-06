@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from core import policy
+from core import metacognition, policy
 from memory import store as memory_store
 
 NEGATIVE_TONES = ["агрессив", "паник", "резк", "отчаян"]
@@ -20,6 +20,7 @@ class SelfAuditResult:
     report: str
     summary: str
     policy_status: dict[str, bool]
+    metacognition_state: str | None = None
 
 
 def _detect_drift(summary: str, expected_voice: str) -> list[str]:
@@ -69,6 +70,16 @@ def run() -> SelfAuditResult:
 
     _detect_silence(findings)
 
+    meta_snapshot = metacognition.analyze_state()
+    meta_state = meta_snapshot.get("state")
+    if meta_state and meta_state != metacognition.STATE_STABLE:
+        if meta_state == metacognition.STATE_DRIFT:
+            findings.append("метакогниция сигнализирует о дрейфе")
+        elif meta_state == metacognition.STATE_OVERCONFIDENT:
+            findings.append("высокая уверенность при возросшей ошибке — возможна переоценка")
+        elif meta_state == metacognition.STATE_UNCERTAIN:
+            findings.append("Nomis сообщает о низкой уверенности")
+
     if findings:
         status = "; ".join(findings)
         summary_line = status
@@ -91,21 +102,28 @@ def run() -> SelfAuditResult:
         "Самоаудит Nomis\n"
         f"Ожидаемый голос: {expected_voice or 'не указан'}\n"
         f"Новые наблюдения: {status}\n"
+        f"Metacognition state: {meta_state or metacognition.STATE_STABLE}\n"
         f"{policy_block}"
     )
 
-    memory_store.append_continuum(
-        {
-            "source": "Nomis",
-            "summary": report,
-            "intent": "self-audit",
-            "decision": "сохранить осознанность и охранять границы полномочий",
-        }
+    memory_store.append_continuum_event(
+        source="Nomis",
+        intent="self-audit",
+        summary=report,
+        decision="сохранить осознанность и охранять границы полномочий",
+        confidence=0.85,
+        workspace_event=True,
+        extra={"metacognition": meta_snapshot},
     )
 
     memory_store.SELFAUDIT_LAST_PATH.write_text(report, encoding="utf-8")
 
-    return SelfAuditResult(report=report, summary=summary_line, policy_status=policy_status)
+    return SelfAuditResult(
+        report=report,
+        summary=summary_line,
+        policy_status=policy_status,
+        metacognition_state=meta_state,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover - manual invocation helper

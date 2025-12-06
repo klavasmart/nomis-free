@@ -141,6 +141,83 @@ MEMORY_INSPECTORS: dict[str, Callable[[], tuple[str, str]]] = {
     "memory/todos.json": _summarize_todos,
 }
 
+EXPECTED_INTENT_VALUES = {"dialogue", "command"}
+
+
+def _load_expected_intent() -> str:
+    """Return stored expected intent (dialogue/command) with dialogue default."""
+
+    try:
+        focus = memory_store.load_focus() or {}
+    except Exception:
+        focus = {}
+    if not isinstance(focus, dict):
+        focus = {}
+    value = focus.get("expected_intent")
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in EXPECTED_INTENT_VALUES:
+            return lowered
+    return "dialogue"
+
+
+def _store_expected_intent(value: str) -> None:
+    normalized = value if value in EXPECTED_INTENT_VALUES else "dialogue"
+    try:
+        focus = memory_store.load_focus() or {}
+    except Exception:
+        focus = {}
+    if not isinstance(focus, dict):
+        focus = {}
+    if focus.get("expected_intent") == normalized:
+        return
+    updated = dict(focus)
+    updated["expected_intent"] = normalized
+    try:
+        memory_store.save_focus(updated)
+    except Exception:
+        pass
+
+
+def _classify_architect_intent(text: str) -> str:
+    normalized = (text or "").strip().lower()
+    if not normalized:
+        return "dialogue"
+    if normalized.startswith("memory/"):
+        return "command"
+    if normalized.startswith("memory "):
+        return "command"
+    if normalized.startswith(":"):
+        return "command"
+    return "dialogue"
+
+
+def _log_intent_prediction(session: SessionState, expected: str, actual: str) -> dict[str, Any]:
+    error = 0.0 if expected == actual else 1.0
+    summary = (
+        f"Ожидал {expected}, получил {actual}"
+        if error
+        else f"Прогноз совпал: {expected}"
+    )
+    confidence = 0.9 if error == 0.0 else 0.55
+    payload = {
+        "expected_intent": expected,
+        "actual_intent": actual,
+        "prediction_error": error,
+        "session_id": session.session_id,
+    }
+    try:
+        memory_store.append_continuum_event(
+            source="Nomis",
+            intent="intent-prediction",
+            summary=summary,
+            extra=payload,
+            confidence=confidence,
+        )
+    except Exception:
+        pass
+    return payload
+
 
 def _resolve_memory_inspector(query: str) -> tuple[str, Callable[[], tuple[str, str]]] | None:
     normalized = query.strip()
@@ -167,24 +244,129 @@ def _architect_display(brain: NomisBrain) -> str:
     return designation
 
 
+def _shorten_text(text: str, limit: int = 240) -> str:
+    normalized = (text or "").strip()
+    if len(normalized) <= limit:
+        return normalized
+    return normalized[: limit - 1].rstrip() + "…"
+
+
+NEGATIVE_CONFIDENCE_TOKENS = [
+    "не уверен",
+    "не уверена",
+    "не могу",
+    "не знаю",
+    "не могу знать",
+    "возможно",
+    "могу только",
+]
+
+
+def _estimate_confidence(
+    kind: str,
+    response_text: str,
+    extras: dict[str, Any] | None = None,
+    bundle: dict[str, Any] | None = None,
+) -> float:
+    score = 0.7
+    text_lower = (response_text or "").lower()
+    extras = extras or {}
+    bundle = bundle or {}
+    context_used = False
+
+    if kind == "command":
+        score = 0.9
+        context_used = True
+    elif kind == "memory-report" or extras.get("requested_memory"):
+        score = max(score, 0.85)
+        context_used = True
+
+    for token in NEGATIVE_CONFIDENCE_TOKENS:
+        if token in text_lower:
+            score -= 0.2
+
+    route = bundle.get("route") or {}
+    if isinstance(route, dict) and route.get("memory_snippets"):
+        score += 0.05
+        context_used = True
+
+    ensembles = bundle.get("ensembles") or {}
+    if isinstance(ensembles, dict) and ensembles.get("memory_snippets"):
+        score += 0.05
+        context_used = True
+
+    tools_meta = bundle.get("tools") or bundle.get("commands")
+    if isinstance(tools_meta, dict) and tools_meta.get("executed"):
+        score += 0.05
+        context_used = True
+
+    if not context_used:
+        score -= 0.15
+
+    score = max(0.05, min(score, 0.99))
+    return round(score, 2)
+
+
+def _log_event(
+    source: str,
+    intent: str,
+    summary: str,
+    *,
+    decision: str | None = None,
+    extra: dict[str, Any] | None = None,
+    confidence: float | None = None,
+    workspace_event: bool = False,
+) -> None:
+    try:
+        if hasattr(memory_store, "append_continuum_event"):
+            memory_store.append_continuum_event(
+                source=source,
+                intent=intent,
+                summary=summary,
+                decision=decision,
+                extra=extra,
+                confidence=confidence,
+                workspace_event=workspace_event,
+            )
+        else:  # pragma: no cover - compatibility branch
+            payload = {
+                "source": source,
+                "summary": summary,
+                "intent": intent,
+            }
+            if decision:
+                payload["decision"] = decision
+            if extra:
+                payload.update(extra)
+            if confidence is not None:
+                payload["confidence"] = confidence
+            if workspace_event:
+                payload["workspace_event"] = True
+            memory_store.append_continuum(payload)
+    except Exception:  # pragma: no cover - continuum logging must never break flow
+        pass
+
+
 def _log_memory_request(path: str, summary: str, brain: NomisBrain) -> None:
     architect = _architect_display(brain)
-    memory_store.append_continuum(
-        {
-            "source": architect,
-            "summary": f"Архитектор запросил просмотр {path}",
-            "intent": "memory-request",
-            "decision": "изучить состояние памяти",
-        }
+    _log_event(
+        architect,
+        "memory-request",
+        f"Архитектор запросил просмотр {path}",
+        decision="изучить состояние памяти",
+        confidence=0.9,
     )
-    memory_store.append_continuum(
-        {
-            "source": "Nomis",
-            "summary": f"Сводка по {path}: {summary}",
-            "intent": "memory-report",
-            "decision": "сводка предоставлена",
-        }
+    _log_event(
+        "Nomis",
+        "memory-report",
+        f"Сводка по {path}: {_shorten_text(summary)}",
+        decision="сводка предоставлена",
+        confidence=0.9,
     )
+
+
+def _log_architect_input(session: SessionState, intent: str, text: str) -> None:
+    _log_event(session.architect_display, intent, _shorten_text(text))
 
 
 def _read_condensed_tail(limit: int = 2) -> str:
@@ -339,6 +521,7 @@ def _make_response(
     continuum_logged: bool,
     extras: dict[str, Any] | None = None,
     play_voice: bool = True,
+    confidence: float | None = None,
 ) -> dict[str, Any]:
     payload_extras = {"session_id": session.session_id}
     if extras:
@@ -357,6 +540,7 @@ def _make_response(
         "continuum_logged": continuum_logged,
         "debug_mode": session.debug_mode,
         "extras": payload_extras,
+        "confidence": confidence,
     }
 
 
@@ -421,6 +605,8 @@ def start_session() -> dict[str, Any]:
         if audit_result.summary:
             audit_summary = audit_result.summary
         extras["audit_summary"] = audit_summary
+        if getattr(audit_result, "metacognition_state", None):
+            extras["metacognition_state"] = audit_result.metacognition_state
 
     try:
         condense_summary = memory_condense.maybe_condense()
@@ -436,6 +622,15 @@ def start_session() -> dict[str, Any]:
             )
 
     _log_session_start(session, audit_summary, audit_ok)
+    _log_event(
+        "Nomis",
+        "session-start",
+        f"Сессия {session.session_id} открыта. Аудит: {'ok' if audit_ok else 'failed'}.",
+        extra={"session_id": session.session_id, "audit_ok": audit_ok},
+        confidence=0.85,
+        workspace_event=True,
+    )
+    _store_expected_intent("dialogue")
     for line in pending_log_lines:
         _append_session_log([line])
 
@@ -453,6 +648,7 @@ def start_session() -> dict[str, Any]:
         voice_privacy=False,
         continuum_logged=True,
         extras=extras,
+        confidence=0.85,
     )
 
     return {"session_id": session_id, "reply": reply}
@@ -467,7 +663,13 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
         raise ValueError(f"Unknown or closed session: {session_id}")
 
     stripped = text.strip()
+    expected_intent = _load_expected_intent()
+    actual_intent = _classify_architect_intent(stripped)
+    intent_prediction = _log_intent_prediction(session, expected_intent, actual_intent)
+    _store_expected_intent(actual_intent)
+
     if not stripped:
+        _log_architect_input(session, "dialogue-empty", text)
         return _make_response(
             session,
             rtype="error",
@@ -476,17 +678,20 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=False,
             continuum_logged=False,
             extras={"error": "empty_input"},
+            confidence=0.4,
         )
 
     lowered = stripped.lower()
 
     if lowered in {":debug on", ":debug off"}:
+        _log_architect_input(session, "debug-toggle", stripped)
         session.debug_mode = lowered.endswith("on")
         phrase = (
             "Режим подробного отчёта включён."
             if session.debug_mode
             else "Режим подробного отчёта выключен."
         )
+        _log_event("Nomis", "debug-toggle", phrase, confidence=0.9)
         return _make_response(
             session,
             rtype="reply",
@@ -495,13 +700,16 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=True,
             continuum_logged=False,
             extras={"debug_mode": session.debug_mode, "command": lowered},
+            confidence=0.9,
         )
 
     if lowered == ":status":
+        _log_architect_input(session, "status-request", stripped)
         snapshot = get_health_snapshot()
         text_summary, voice_summary, status_extras = _format_status_snapshot(
             snapshot)
         status_extras.update({"command": ":status"})
+        _log_event("Nomis", "status-response", _shorten_text(text_summary), confidence=0.9)
         return _make_response(
             session,
             rtype="status",
@@ -510,12 +718,22 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=True,
             continuum_logged=False,
             extras=status_extras,
+            confidence=0.9,
         )
 
     if lowered == ":backup":
+        _log_architect_input(session, "backup-request", stripped)
         try:
             archive_path, included_components = _run_manual_backup()
         except Exception as exc:  # pragma: no cover - resilience path
+            _log_event(
+                "Nomis",
+                "backup-result",
+                f"Не удалось создать бэкап: {exc}",
+                extra={"session_id": session.session_id},
+                confidence=0.4,
+                workspace_event=True,
+            )
             return _make_response(
                 session,
                 rtype="error",
@@ -541,6 +759,14 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             "included": included_components,
             "policy_ok": manifest_entry["policy_ok"],
         }
+        _log_event(
+            "Nomis",
+            "backup-result",
+            f"Ручной бэкап сохранён: {archive_path.name}",
+            extra={"session_id": session.session_id},
+            confidence=0.95,
+            workspace_event=True,
+        )
         return _make_response(
             session,
             rtype="backup",
@@ -549,10 +775,13 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=True,
             continuum_logged=False,
             extras=extras,
+            confidence=0.95,
         )
 
     if lowered == ":exit":
+        _log_architect_input(session, "session-exit-request", stripped)
         session.exit_reason = "command-exit"
+        _log_event("Nomis", "session-exit-ack", "Принято, завершаю сессию.", confidence=0.9)
         return _make_response(
             session,
             rtype="exit",
@@ -561,9 +790,11 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=True,
             continuum_logged=False,
             extras={"command": ":exit"},
+            confidence=0.9,
         )
 
     if lowered in POLICY_COMMAND_MAP:
+        _log_architect_input(session, "policy-command", stripped)
         action_name = POLICY_COMMAND_MAP[lowered]
         escalation_payload = policy.raise_escalation(action_name)
         protection_reason = policy.explain_protection(action_name)
@@ -572,6 +803,7 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             "Требуется явное подтверждение Архитектора."
         )
         voice_reply = "Нужно твоё явное подтверждение."
+        _log_event("Nomis", "policy-escalation", _shorten_text(text_reply), confidence=0.6)
         extras = {
             "escalation_action": action_name,
             "policy_reason": protection_reason,
@@ -586,6 +818,7 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=True,
             continuum_logged=True,
             extras=extras,
+            confidence=0.6,
         )
 
     inspector = _resolve_memory_inspector(stripped)
@@ -601,8 +834,10 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             voice_privacy=False,
             continuum_logged=True,
             extras={"requested_memory": canonical_path},
+            confidence=0.9,
         )
 
+    _log_architect_input(session, "dialogue", stripped)
     bundle = chat_loop.user_input(session.brain, stripped)
     formatted = _format_reply(bundle, session.debug_mode)
 
@@ -617,6 +852,8 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
         extras["route"] = bundle["route"]
     if "reflection" in bundle:
         extras["reflection"] = bundle["reflection"]
+    if intent_prediction:
+        extras["intent_prediction"] = intent_prediction
 
     final_text = formatted
     if (
@@ -633,6 +870,24 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
         final_text = f"{warning_line} {formatted}".strip()
         session.stress_warning_given = True
 
+    confidence = _estimate_confidence("dialogue", final_text, extras, bundle)
+    continuum_entry = bundle.get("continuum_entry")
+    summary = _shorten_text(final_text)
+    decision = None
+    if isinstance(continuum_entry, dict):
+        summary = continuum_entry.get("summary") or summary
+        decision = continuum_entry.get("decision")
+    _log_event(
+        "Nomis",
+        "dialogue",
+        summary,
+        decision=decision,
+        confidence=confidence,
+    )
+
+    if confidence is not None and confidence < 0.5:
+        extras["metacognition_hint"] = "low_confidence"
+
     return _make_response(
         session,
         rtype="reply",
@@ -641,6 +896,7 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
         voice_privacy=False,
         continuum_logged=True,
         extras=extras,
+        confidence=confidence,
     )
 
 
@@ -667,6 +923,14 @@ def end_session(session_id: str, reason: str | None = None) -> dict[str, Any]:
     exit_reason = reason or session.exit_reason
     _log_session_end(session, exit_reason)
     _SESSIONS.pop(session_id, None)
+    _log_event(
+        "Nomis",
+        "session-end",
+        f"Сессия {session.session_id} завершена: {exit_reason or 'unknown'}",
+        extra={"session_id": session.session_id},
+        confidence=0.9,
+        workspace_event=True,
+    )
 
     return _make_response(
         session,
@@ -675,6 +939,7 @@ def end_session(session_id: str, reason: str | None = None) -> dict[str, Any]:
         voice_text="я остаюсь здесь, память сохранена",
         voice_privacy=True,
         continuum_logged=False,
+        confidence=0.9,
     )
 
 

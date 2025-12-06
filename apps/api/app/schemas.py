@@ -112,3 +112,78 @@ class PromptOut(BaseModel):
     hotkey: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+
+
+class PersonaInfo(BaseModel):
+    name: str
+    role: Optional[str] = None
+    mission: Optional[str] = None
+
+
+class FocusState(BaseModel):
+    actor: str
+    text: str
+    tags: list[str]
+    source: str
+
+
+class ClimateState(BaseModel):
+    status: str
+    tone: str
+    comment: str
+    last_update: Optional[str] = None
+
+
+class SelfAuditState(BaseModel):
+    status: str
+    last_run_at: Optional[str] = None
+    summary: str
+    flags: list[str]
+
+
+class ContinuumEvent(BaseModel):
+    id: Optional[str] = None
+    at: Optional[str] = None
+    intent: Optional[str] = None
+    source: Optional[str] = None
+    summary: Optional[str] = None
+
+
+class ContinuumState(BaseModel):
+    recent_events: list[ContinuumEvent]
+
+
+class MetacognitionSample(BaseModel):
+    at: Optional[str] = None
+    intent: Optional[str] = None
+    confidence: Optional[float] = None
+    prediction_error: Optional[float] = None
+
+
+class WorkspaceEvents(BaseModel):
+    highlights: list[ContinuumEvent]
+
+
+class MetricsState(BaseModel):
+    last_request_id: Optional[str] = None
+    model: Optional[str] = None
+    backend: Optional[str] = None
+    ms_ttfb: Optional[float] = None
+    ms_total: Optional[float] = None
+    chunks: Optional[int] = None
+    chars: Optional[int] = None
+
+
+class NomisHouseState(BaseModel):
+    persona: PersonaInfo
+    focus: FocusState
+    climate: ClimateState
+    self_audit: SelfAuditState
+    continuum: ContinuumState
+    workspace_events: WorkspaceEvents
+    metacognition_state: Optional[str] = None
+    metacognition_timeline: list[MetacognitionSample]
+    metrics: Optional[MetricsState] = None
+    confidence_avg: Optional[float] = None
+    confidence_last: Optional[float] = None
+    prediction_error_avg: Optional[float] = None

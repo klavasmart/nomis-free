@@ -13,6 +13,7 @@ DEFAULT_MEMORY_ROOT = Path(__file__).resolve().parent
 MEMORY_ROOT = DEFAULT_MEMORY_ROOT
 PERSONA_PATH = MEMORY_ROOT / "persona_memory.json"
 CONTINUUM_PATH = MEMORY_ROOT / "continuum_log.jsonl"
+CONDENSED_HISTORY_PATH = MEMORY_ROOT / "condensed_history.jsonl"
 WORKING_CONTEXT_PATH = MEMORY_ROOT / "working_context.json"
 ARCHITECT_PROFILE_PATH = MEMORY_ROOT / "architect_profile.json"
 BACKUP_DIR = MEMORY_ROOT / "backups"
@@ -29,6 +30,9 @@ def _env_int(name: str, default: int) -> int:
 
 
 FOCUS_FIELD_MAX_LEN = _env_int("NOMIS_FOCUS_FIELD_MAX_LEN", 4096)
+EXPECTED_INTENT_VALUES = {"dialogue", "command"}
+WORKSPACE_INTENT_VALUES = {"session-start", "session-end", "self-audit", "backup-result"}
+WORKSPACE_INTENT_PREFIXES = ("phase-transition", "meta-anchor")
 
 
 def _normalize_root(base: Path) -> Path:
@@ -57,6 +61,7 @@ def configure_memory_root(base_path: Path | str | None = None) -> Path:
     MEMORY_ROOT = root
     PERSONA_PATH = MEMORY_ROOT / "persona_memory.json"
     CONTINUUM_PATH = MEMORY_ROOT / "continuum_log.jsonl"
+    CONDENSED_HISTORY_PATH = MEMORY_ROOT / "condensed_history.jsonl"
     WORKING_CONTEXT_PATH = MEMORY_ROOT / "working_context.json"
     ARCHITECT_PROFILE_PATH = MEMORY_ROOT / "architect_profile.json"
     BACKUP_DIR = MEMORY_ROOT / "backups"
@@ -204,24 +209,78 @@ def load_continuum(limit: int | None = None) -> list[dict[str, Any]]:
     return entries
 
 
+def load_condensed_history(limit: int = 2) -> list[dict[str, Any]]:
+    """Load condensed history tail entries (newest last)."""
+
+    return _tail_jsonl(CONDENSED_HISTORY_PATH, limit)
+
+
 def append_continuum(entry: dict[str, Any]) -> dict[str, Any]:
     """Append an event to the continuum log and return the stored entry."""
 
     if not isinstance(entry, dict):
         raise TypeError("Continuum entry must be a dictionary")
 
-    enriched = {
-        "timestamp": entry.get("timestamp") or _timestamp(),
-        "source": entry.get("source", "Nomis"),
-        "summary": entry.get("summary", ""),
-        "intent": entry.get("intent", "observation"),
-        "decision": entry.get("decision", ""),
-    }
+    enriched = dict(entry)
+    enriched["timestamp"] = entry.get("timestamp") or _timestamp()
+    enriched.setdefault("source", "Nomis")
+    enriched.setdefault("summary", "")
+    enriched.setdefault("intent", "observation")
+    enriched.setdefault("decision", "")
+
+    confidence = enriched.get("confidence")
+    if confidence is not None:
+        try:
+            enriched["confidence"] = round(float(confidence), 2)
+        except (TypeError, ValueError):
+            enriched.pop("confidence", None)
+
+    if "workspace_event" in enriched:
+        enriched["workspace_event"] = bool(enriched["workspace_event"])
+    elif _should_flag_workspace(enriched.get("intent")):
+        enriched["workspace_event"] = True
 
     with CONTINUUM_PATH.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(enriched, ensure_ascii=False) + "\n")
 
     return enriched
+
+
+def _should_flag_workspace(intent: Any) -> bool:
+    if not isinstance(intent, str):
+        return False
+    lowered = intent.lower()
+    if lowered in WORKSPACE_INTENT_VALUES:
+        return True
+    return any(lowered.startswith(prefix) for prefix in WORKSPACE_INTENT_PREFIXES)
+
+
+def append_continuum_event(
+    *,
+    source: str,
+    intent: str,
+    summary: str,
+    decision: str | None = None,
+    extra: dict[str, Any] | None = None,
+    confidence: float | None = None,
+    workspace_event: bool = False,
+) -> dict[str, Any]:
+    """Append a structured continuum event with consistent defaults."""
+
+    payload: dict[str, Any] = {
+        "source": source,
+        "intent": intent,
+        "summary": summary,
+    }
+    if decision:
+        payload["decision"] = decision
+    if extra:
+        payload.update(extra)
+    if confidence is not None:
+        payload["confidence"] = confidence
+    if workspace_event:
+        payload["workspace_event"] = True
+    return append_continuum(payload)
 
 
 def load_focus() -> dict[str, Any]:
@@ -356,14 +415,26 @@ def normalize_working_context(context: dict[str, Any]) -> dict[str, Any]:
     for field in ("focus", "next_step"):
         if field in context:
             context[field] = _trim_field(context[field])
+
+    expected = context.get("expected_intent")
+    if isinstance(expected, str):
+        normalized_expected = expected.strip().lower()
+        if normalized_expected in EXPECTED_INTENT_VALUES:
+            context["expected_intent"] = normalized_expected
+        else:
+            context.pop("expected_intent", None)
+    elif expected is not None:
+        context.pop("expected_intent", None)
     return context
 
 
 __all__ = [
     "configure_memory_root",
     "append_continuum",
+    "append_continuum_event",
     "ensure_memory_files",
     "load_continuum",
+    "load_condensed_history",
     "load_architect_profile",
     "load_focus",
     "load_identity",
