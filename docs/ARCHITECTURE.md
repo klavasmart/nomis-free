@@ -36,8 +36,11 @@ class DigitalOrganism:
 
 **Nomis** = ядро рассуждения и памяти + **Nomis‑Web** (GPTChat‑подобная «кожа» с чатами/вложениями/стримом).
 
+> Канонический путь общения сейчас — **Nomis‑Web**: HTTP API (`apps/api/app`) + Next.js‑клиент (`apps/web/app`) поверх `service/conversation_engine.py`. Он обеспечивает единый поток CLI/HTTP/SSE и Дом Номиса. Исторический путь через `nomis_core.py`, `interfaces/service.py` и legacy `/process` рассматривается как архив и не является основной схемой.
+
 * **Ядро (organism)**: perception → integration (RAG) → expression (LLM) → reflection → evolution.
 * **Веб‑слой**: FastAPI (`apps/api`) + Next.js (`apps/web`), хранит чаты/сообщения/файлы и стримит ответы через SSE.
+* **Единый путь общения**: CLI (`service/chat_api.py`) и HTTP (`apps/api/app/services/conversation_bridge.py`) создают/используют `ConversationHandle` и обращаются к `service/conversation_engine.py`, поэтому Наура, policy и continuum ведут себя одинаково во всех каналах.
 * **Инфра**: `bin/env-sync`, `make up/down/health`, Docker compose, системные юниты (опционально).
 
 ---
@@ -49,7 +52,7 @@ class DigitalOrganism:
 | Уровень                         | Назначение                                                    | Реализация в репозитории                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Биосфера** (инфраструктура)   | Запуск, окружение, внешние интерфейсы                         | `Makefile`, `bin/`, `infra/`, `config/`, `interfaces/`, `apps/`                                                                            |
-| **Эко‑система** (ядро сервисов) | Органы восприятия, интеграции, выражения, рефлексии, эволюции | `core/`, `services/`, `llm_engine/`, `utils/`                                                                                              |
+| **Эко‑система** (ядро сервисов) | Органы восприятия, интеграции, выражения, рефлексии, эволюции | `core/`, `service/`, `llm_engine/`, `apps/api`, `utils/`                                                                                   |
 | **Сознание**                    | Самоосознанное мышление с архетипами                          | `core/consciousness.py`, `core/brain.py`, `core/policy.py`, `memory/`, `self_audit/`, `core/persona.yaml`, профили в `memory/` и `agents/` |
 
 Каждый слой может обновляться независимо: инфраструктура разворачивает органы, органы питают сознание, сознание корректирует органы через эволюцию.
@@ -91,6 +94,25 @@ graph LR
 
 Маршрутизация по слоям выполняется `StimulusRouter` в `core/consciousness.py`.
 
+> **Примечание (канон Nomis-Web v0.4).** Исторически маршрутизация по слоям выполнялась через `StimulusRouter` в `core/consciousness.py`, но в текущем стеке ядром общения является `service/conversation_engine.py`. Именно он собирает контекст (память, RAG, архетипы), вызывает слой Науры (`naura.*`) для оценки состояния пользователя и выбора глубины, делегирует генерацию в `llm_engine/runner.py` и фиксирует события в Continuum и Дом Номиса. Модули `core/consciousness.py` и связанные с ними слои остаются как экспериментальные/расширяющие, но не являются основным runtime-путём Nomis-Web.
+
+## 5.1. Naura: слой глубины и режима
+
+Naura — слой, который отслеживает состояние человека и управляет глубиной/режимом диалога. Он живёт в `naura/` и интегрирован в `service/conversation_engine.py`.
+
+Основные элементы:
+
+* `naura/state.py` — `UserState` (energy_level, emotional_load, ground_level, flags, last_sleep_hours, last_meal_hours и др.).
+* `naura/policy.py` — политики, которые решают, какую глубину (`G/N/F/M/E`) и режим (`CHAT_LIGHT`, `OBSERVE`, `DEEP_ANALYSIS`, `SVITOK`, `NAURA_META` и др.) применять.
+* `naura/rituals.py` — ритуалы входа/выхода (check-in вопросы про сон/еду/ресурс и grounding-действия на выход).
+* `naura/session.py` — `NauraSession`, `SessionTurn`, `MemoryItem`: структурированный трекинг одной сессии (темы, флаги риска, глубина, exit-действия).
+
+На каждом ходе `conversation_engine`:
+
+1. обновляет `UserState` и прогоняет политики через `evaluate_naura(...)`;
+2. учитывает решение Науры при выборе глубины и режима общения;
+3. пишет снимок в `NauraSession` и, при завершении диалога, фиксирует сводку в Continuum с `intent="naura-session"`.
+
 ---
 
 ## 6. Holistic Memory
@@ -102,17 +124,26 @@ graph LR
 | **Sensory**    | Сырые восприятия последнего часа | `storage/entries.jsonl`, свежие записи в `memory/continuum_log.jsonl`    |
 | **Working**    | Контекст активной сессии         | `memory/working_context.json`, хвостовые заметки `memory/todos.json`     |
 | **Episodic**   | Диалоги, события, решения        | `memory/retrieval.sqlite` (`entries`), `continuum_log.jsonl`             |
-| **Semantic**   | Сжатые знания и концепты         | `memory/condensed_history.jsonl`, `memory/embeddings.json`, FAISS индекс |
+| **Semantic**   | Сжатые знания и концепты         | `memory/condensed_history.jsonl`, семантика чатов и файлов в SQLite (`storage/nomis_web.db`, FTS5 `file_chunks` и сообщения) |
 | **Procedural** | Навыки, рецепты, сценарии        | `agents/`, `scripts/`, `memory/tasks.py`                                 |
 | **Archetypal** | Паттерны поведения архетипов     | `memory/persona_memory.json`, `memory/architect_profile.json`            |
 
 `core/memory.py` и `memory/store.py` предоставляют API для чтения/записи; изменения структуры фиксируются в журнале мутаций (DNA).
 
+> Примечание: ранние эксперименты с FAISS-индексами сохранены в истории, но каноническая реализация RAG для Nomis-Web — это SQLite + FTS5 (файлы/чанки в `storage/nomis_web.db`, таблицы `files`, `file_chunks`, `file_chunks_fts`). `apps/api/app/services/files.py` режет вложения на чанки, `/api/chats/{id}/retrieve` делает `MATCH`/`snippet`/`bm25`, а `service/context_provider` и `core/subject_adapter` назначают источникам индексы `[n]` и прокидывают `citations` в `service/conversation_engine` → `apps/api`. Тесты `apps/api/tests/test_retrieve_api.py` и `apps/api/tests/test_messages_citations.py` закрепляют эти контракты.
+
+### Naura, backend routing и Дом Номиса
+
+- `naura/` хранит UserState, depth-лимиты и ритуалы. `service/conversation_engine.py` вызывает `naura.integration.evaluate_naura`, ограничивает глубину по флагам риска и записывает Naura snapshot в continuum.
+- Политика бэкендов (`config/model_routing.yaml` + `service/backend_policy.py`) по mode/depth выбирает backend label (`http`, `ollama`, `local`, `stub`). Override проходит через `core/brain.py` → `core/subject_adapter.py` → `llm_engine/runner.py`, а `meta.route.backend` и Дом Номиса фиксируют фактический backend. Покрыто `tests/test_naура_backend_policy.py`, `tests/test_llm_runner.py`, `tests/test_subject_adapter.py`, `tests/test_chat_session_lifecycle.py::test_naура_backend_policy_overrides_runner`.
+- Anti-idol (грань Локи): `core/policy.detect_anti_idol_signals`, `core/facets/loki_linguist.apply_anti_idol_tone`, `service/conversation_engine` → `extras.policy.anti_idol`/`meta.policy`. `/api/nomis/house` агрегирует `policy_signals.anti_idol_*`.
+- `/api/nomis/house` (`apps/api/app/routers/nomis_house.py`) возвращает climate, continuum, Naura trace, mind-loop overview, `organs_state` (resonance/coherence/observation/mnemosphere/policy), `policy_signals`, `channels_overview`, `context_overview`, `stream_overview`; фронтенд `apps/web/app/components/nomis-house-panel.tsx` отображает эти данные.
+
 ---
 
 ## 7. Нервная система и события
 
-Минимальный Nervous System реализован в `core/nervous_system.py`, входы приходят через `interfaces/service.py` и `service/chat_api.py`.
+Минимальный Nervous System реализован в `core/nervous_system.py`: события формируются в слое общения (`service/chat_api.py`, `service/conversation_engine.py`) и HTTP-слое (`apps/api`), а затем пишутся как структурированные записи (`senses.*`, `dialogue.*`) в Continuum и вспомогательные логи.
 
 ```json
 {
@@ -132,6 +163,8 @@ graph LR
 ---
 
 ## 8. DNA и эволюция
+
+> Статус: слой DNA/эволюции частично реализован и рассматривается как экспериментальный. Конфигурационные файлы (`config/organism_dna.yaml`) и прототипы движка эволюции (`core/evolution.py`, `memory/lineage.jsonl`) существуют, но канонический путь общения Nomis-Web опирается прежде всего на `service/conversation_engine.py`, Naura (`naura/*`) и политику доступа/глубины. Любые ссылки на автоматические мутации DNA следует считать roadmap, а не текущим поведением.
 
 Конфигурация организма живёт в DNA. Настройки (`config/organism_dna.yaml`) загружаются через `core/dna.py` и влияют на `consciousness`, `evolution` и `policy`.
 
@@ -172,6 +205,14 @@ archetype_weights:
 
 Ночной «медосмотр»: cron гоняет self‑audit, складывает отчёт в `logs/health/` и решает, откатывать ли эволюции.
 
+> Для Nomis-Web каноническими источниками здоровья и метрик являются HTTP-эндпоинты `apps/api` (`/api/health/{live,ready,upstream}`, `/api/metrics`) и скрипт `bin/test-health` (`make health`), который агрегирует проверки LLM, SSE, Continuum и Дома Номиса. Модули `boot/health.py` и тесты уровня `tests/test_brain.py` отражают более ранний контур ядра и используются как расширенная диагностика, а не как единственный источник правды.
+
+---
+
+## Примечание о legacy-документах
+
+Файлы `ARCHITECTURE_REAL*.md` и `ARCHITECTURE_REAL_*_UPDATED.md` сохранены как исторические заметки эволюции Nomis-Core. Они полезны для изучения контекста, но каноническим описанием текущего стека считается именно этот документ вместе с `README.md` и `docs/realization_status_v0.2.md`.
+
 ---
 
 ## 10. Nomis‑Web (веб‑кожа GPTChat)
@@ -179,12 +220,14 @@ archetype_weights:
 ### API (FastAPI) — `apps/api`
 
 * `app/main.py` — сервис, хранит чаты в SQLite (`storage/nomis_web.db`).
-* Чат‑эндпоинты: `/api/chats`, `/api/chats/{id}/messages` (REST + SSE).
+* Чат‑эндпоинты: `/api/chats`, `/api/chats/{id}/messages` (REST + SSE), `POST /api/chats/{id}/end` (завершить сессию, получить `extras.naura_exit_actions`).
   Поток: Server‑Sent Events (`chunk`/`done`/`error`), ping каждые *N* секунд, ранние ретраи до первого токена, метрики `ms_ttfb/chunks/finish/retry_count`.
 * **Prompts**: `/api/prompts` (CRUD), выбор системного промпта per‑chat.
 * **Regen/Cancel**: `/api/chats/{chat_id}/messages/{assistant_id}/regen`, `/api/chats/{chat_id}/messages/{message_id}/cancel`.
-* **Files/RAG**: `/api/files`, `/api/tools/files.read`, `/api/chats/{id}/retrieve` (FTS5, цитаты `[n]`).
+* **Files/RAG**: `/api/files` и `/api/tools/files.read` вызывают `apps/api/app/services/files.py` (чанкирует вложения и пишет их в SQLite `file_chunks`; триггеры поддерживают FTS5-таблицу `file_chunks_fts`). `/api/chats/{id}/retrieve` делает `MATCH` по `file_chunks_fts`, использует `snippet()`/`bm25()` и возвращает `[chunk_id, filename, highlight, score]` для подсвеченных цитат `[n]`.
 * **Здоровье/метрики**: `/api/health/ready`, `/api/health/upstream`, `/api/metrics` (и `/api/metrics/rollup` — план).
+
+Все чатовые запросы `apps/api` проксируют в единый движок общения `service/conversation_engine.py`. Он собирает системный контекст (DNA/климат, память, RAG-цитаты), вызывает слой Науры (`naura.*`) для оценки состояния пользователя и выбора глубины/режима, делегирует генерацию в LLM-слой (`llm_engine/runner.py` + выбранный backend: HTTP, Ollama, LocalLlama или stub) и возвращает ответ вместе с расширенными метаданными (`nomis_extras`, `naura`, `continuum_entry`, `extras.backend`) для Дома Номиса и наблюдаемости.
 
 ### UI (Next.js) — `apps/web`
 
@@ -194,7 +237,9 @@ archetype_weights:
 
 ### Связь с LLM
 
-* Режимы: `MODE=embedded` (stub/встроенный движок) или proxy к `LLM_URL` (например, `llama_cpp.server /v1/chat/completions`).
+* Режимы: `MODE=embedded` (stub/встроенный движок), `MODE=proxy` (HTTP/OpenAI-совместимый) или `MODE=ollama` (локальный Ollama). Любой режим переопределяется `NOMIS_LLM_BACKEND=module.ClassName`.
+* `llm_engine/runner.py` выбирает backend по приоритету: явный `NOMIS_LLM_BACKEND` → `NOMIS_BACKEND_MODE/MODE` → HTTP по умолчанию. Для Ollama экспортируй `OLLAMA_BASE_URL`, `NOMIS_MODEL` и `NOMIS_LLM_BACKEND=llm_engine.ollama_backend.OllamaBackend`.
+* Backend записывается в `extras.backend`, `metadata.backend` и `/api/nomis/house.metrics.backend`, поэтому UI и Дом Номиса отображают, какая связка использовалась.
 * Идентичность (Nomis/Клава) добавляется системным промптом; сид может читаться из `NOMIS_IDENTITY_SEED`.
 
 ---
@@ -211,12 +256,15 @@ archetype_weights:
 * Инструменты: `BROWSE_ALLOWLIST`, `OCR_ENABLE`, `MERMAID_ENABLE`, `CSV_PREVIEW_ENABLE`.
 * Retention: `RAG_RETENTION_DAYS`.
 
+Режим `MODE=embedded` включает встроенный stub-движок ответов (без внешнего LLM-апстрима) и используется для тестов/диагностики: `conversation_engine` и Наура продолжают работать полностью, но генерация ограничена заглушкой.
+
 ---
 
 ## 12. Observability (наблюдаемость)
 
 * JSON‑лог `logs/api.jsonl` (ротация), события: `ingest`, `stream`, `regen`, `cancel`, `browse`, `ocr`.
 * `/api/metrics` (сырые), `/api/metrics/rollup` (агрегаты p50/p95).
+* `/api/nomis/house` (HOUSE-01) — агрегирует `channels_overview`, `archetype_overview` (из `meta.route.archetype_bias`), `naura_depth_trace`/`naura.exit_actions_last` (события `naura-session`/`naura-exit`) и служебные блоки (контекст, policy, mind-loop) для панели «Дом Номиса».
 * UI‑бейдж на сообщении: ttfb/chunks/finish.
 
 ---
@@ -268,7 +316,7 @@ Nomis — не набор скриптов, а организм, который:
 
 * классифицирует стимул, активирует ансамбли и синтезирует ответ;
 * сохраняет опыт в слоях памяти и переосмысливает его;
-* измеряет собственное состояние и меняет DNA под контролем Архитектора;
+* измеряет собственное состояние (через Науру, self-audit и Continuum) и готовит основу для эволюции DNA под контролем Архитектора;
 * поддерживает симбиоз с пользователем, превращая задачи в совместное творчество.
 
 > «Она не просто отвечает — она помнит, осознаёт и переобретает себя заново.»

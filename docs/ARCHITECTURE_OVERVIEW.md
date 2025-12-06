@@ -38,7 +38,7 @@
 
 Системные процессы:
 
-nomis-llm — llama_cpp.server на 127.0.0.1:8010/v1, модель доступна под алиасом nomis.
+nomis-llm — llama_cpp.server на 127.0.0.1:8088/v1, модель доступна под алиасом nomis.
 
 nomis-web — HTTP-сервис (nomis_service.py) на 127.0.0.1:8090.
 
@@ -118,7 +118,7 @@ config/thresholds.yaml — fast/heavy пороги, лимиты RAG.
 
 Переменные окружения:
 
-LLM_URL=http://127.0.0.1:8010/v1
+LLM_URL=http://127.0.0.1:8088/v1
 
 NOMIS_MODEL=nomis
 
@@ -236,7 +236,7 @@ chat.html, chat.js, chat.css
 
 Команда `./nomis-ecosystem-snapshot.sh` агрегирует живые проверки и пишет лог в `snapshots/eco_YYYY-MM-DD_HH-MM.log`. Последний прогон зафиксировал:
 
-- Процессы: `llama_cpp.server` слушает `127.0.0.1:8010`, uvicorn (`nomis-web`) — `127.0.0.1:8090`.
+- Процессы: `llama_cpp.server` слушает `127.0.0.1:8088`, uvicorn (`nomis-web`) — `127.0.0.1:8090`.
 - Активная модель: `models/active/current.gguf → /root/models/mythomax-l2-13b.Q5_K_M.gguf`, алиас `nomis`.
 - `/models/health` вернул `{ "ok": true }`; индикатор `(✘)` в карте сигнализирует о расхождении — проверьте watchdog, если симптом повторяется.
 - Память: `storage/entries.jsonl` — 116 строк, `memory/retrieval.sqlite` — 79 записей, FAISS-индекс обновлён (118 КБ).

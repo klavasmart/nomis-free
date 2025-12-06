@@ -48,6 +48,14 @@ def _build_app():
     def stream():
         return PlainTextResponse('ok', media_type='text/event-stream')
 
+    @app.get('/api/health/ready')
+    def ready():
+        return {'ok': True}
+
+    @app.get('/api/nomis/house')
+    def house():
+        return {'mode': 'fast'}
+
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RateLimitMiddleware)
     return app
@@ -56,6 +64,7 @@ def _build_app():
 def test_rate_limit_rpm(monkeypatch):
     reset_rate_limits()
     monkeypatch.setattr(settings, 'rate_limit_per_min', 3)
+    monkeypatch.setattr(settings, 'rate_limit_enabled', True)
     app = _build_app()
     client = TestClient(app)
     for _ in range(3):
@@ -68,6 +77,7 @@ def test_rate_limit_sse(monkeypatch):
     reset_rate_limits()
     monkeypatch.setattr(settings, 'rate_limit_sse_rph', 2)
     monkeypatch.setattr(settings, 'max_sse_per_ip', 1)
+    monkeypatch.setattr(settings, 'rate_limit_enabled', True)
     app = _build_app()
     client = TestClient(app)
     headers = {'Accept': 'text/event-stream'}
@@ -75,3 +85,27 @@ def test_rate_limit_sse(monkeypatch):
     assert client.get('/stream', headers=headers).status_code == 200
     resp = client.get('/stream', headers=headers)
     assert resp.status_code == 429
+
+
+def test_rate_limit_disabled(monkeypatch):
+    reset_rate_limits()
+    monkeypatch.setattr(settings, 'rate_limit_per_min', 1)
+    monkeypatch.setattr(settings, 'rate_limit_enabled', False)
+    app = _build_app()
+    client = TestClient(app)
+    for _ in range(5):
+        assert client.get('/ping').status_code == 200
+
+
+def test_health_endpoints_whitelisted(monkeypatch):
+    reset_rate_limits()
+    monkeypatch.setattr(settings, 'rate_limit_per_min', 1)
+    monkeypatch.setattr(settings, 'rate_limit_enabled', True)
+    app = _build_app()
+    client = TestClient(app)
+    for _ in range(5):
+        assert client.get('/api/health/ready').status_code == 200
+        assert client.get('/api/nomis/house').status_code == 200
+    # regular endpoints still enforce limit
+    assert client.get('/ping').status_code == 200
+    assert client.get('/ping').status_code == 429

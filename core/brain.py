@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 import os
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
+from . import subject_adapter
 from .consciousness import ConsciousnessModule, ConsciousnessResult
 from .dna import DNAConfig, load_dna
 from .identity import build_system_prompt, load_identity
@@ -57,6 +60,11 @@ try:
 except Exception:  # pragma: no cover - llama_cpp may be absent in lightweight envs
     Llama = None  # type: ignore
 
+try:
+    from core.tools.linguist_hook import linguist_on_user_message
+except Exception:  # pragma: no cover - linguist facets are optional in some bundles
+    linguist_on_user_message = None  # type: ignore
+
 
 _LOG = logging.getLogger(__name__)
 _LOGGER = logging.getLogger("nomis.brain")
@@ -88,6 +96,10 @@ class Brain:
         )
         self.layer = layer
         self._interaction_counter = 0
+        self._active_context_signals: Mapping[str, Any] | None = None
+        self._active_context_snippets: list[dict[str, Any]] = []
+        self._active_context_citations: list[dict[str, Any]] = []
+        self._active_context_overview: dict[str, Any] | None = None
 
         self._llm = self._load_model()
         self._system_prompt = build_system_prompt(self.identity)
@@ -321,7 +333,12 @@ class NomisBrain:
         )
         self.condensed_history = self._load_condensed_history()
 
+        self._style_hint: str = ""
+
         self._rebuild_consciousness()
+        self.naura_context: dict[str, Any] | None = None
+        self.backend_profile_hint: str | None = None
+        self.backend_label_override: str | None = None
 
     def reload_memory(self) -> None:
         """Refresh cached memory snapshots from disk."""
@@ -347,6 +364,7 @@ class NomisBrain:
         system_prompt: str,
         user_prompt: str,
         memory_snippets: Iterable[dict[str, Any]],
+        naura: dict[str, Any] | None = None,
     ) -> str:
         """Call an OpenAI-compatible `/chat/completions` endpoint via httpx."""
 
@@ -354,7 +372,7 @@ class NomisBrain:
             raise RuntimeError(
                 "httpx client is not available for remote LLM calls")
 
-        url = os.getenv("LLM_URL", "http://127.0.0.1:8010/v1").rstrip("/")
+        url = os.getenv("LLM_URL", "http://127.0.0.1:8088/v1").rstrip("/")
         model = os.getenv("NOMIS_MODEL", "nomis")
 
         snippets = self._prepare_snippets(memory_snippets)
@@ -364,6 +382,9 @@ class NomisBrain:
         if snippets_text:
             user_message = f"(Контекст:\n{snippets_text})\n\n{user_prompt}".strip(
             )
+
+        if naura:
+            system_prompt = subject_adapter.apply_naura_to_system(system_prompt, naura)
 
         payload = {
             "model": model,
@@ -412,6 +433,9 @@ class NomisBrain:
         self.reload_memory()
         meta_payload = dict(meta or {})
         intent = meta_payload.get("intent", "dialogue")
+        self._prepare_context_from_meta(meta_payload)
+
+        self._style_hint = self._compute_style_hint(prompt, meta_payload)
 
         result: ConsciousnessResult = self.consciousness.process(
             prompt, meta=meta_payload)
@@ -443,6 +467,11 @@ class NomisBrain:
                 "reflection": result.reflection,
             },
         }
+        context_meta = None
+        if self._active_context_overview or self._active_context_citations:
+            context_meta = dict(self._active_context_overview or {})
+            context_meta["citations"] = list(self._active_context_citations)
+            continuum_entry["meta"]["context"] = context_meta
 
         return {
             "text": reply,
@@ -450,6 +479,7 @@ class NomisBrain:
             "continuum_entry": continuum_entry,
             "route": result.route,
             "reflection": result.reflection,
+            "context": context_meta,
         }
 
     def __call__(self, text: str, trace: bool = False):
@@ -508,7 +538,71 @@ class NomisBrain:
         focus_entry = self._focus_entry()
         if focus_entry:
             tail = tail + [focus_entry]
-        return snippets + tail
+        context = list(self._active_context_snippets)
+        return snippets + context + tail
+
+    def _prepare_context_from_meta(self, meta: Mapping[str, Any]) -> None:
+        signals = meta.get("context")
+        if not signals:
+            self._active_context_signals = None
+            self._active_context_snippets = []
+            self._active_context_citations = []
+            self._active_context_overview = None
+            return
+        snippets, citations = subject_adapter.resolve_context_signals(signals)
+        self._active_context_signals = signals
+        self._active_context_snippets = snippets
+        self._active_context_citations = citations
+        self._active_context_overview = self._summarize_context(signals, snippets, citations)
+
+    def _summarize_context(
+        self,
+        signals: Mapping[str, Any],
+        snippets: Sequence[dict[str, Any]],
+        citations: Sequence[dict[str, Any]],
+    ) -> dict[str, Any]:
+        summary: dict[str, Any] = {}
+        retrieve_query = str(signals.get("retrieve_query") or "").strip()
+        if retrieve_query:
+            summary["retrieve_query"] = retrieve_query
+        rag_mode = str(signals.get("rag_mode") or "auto").strip().lower()
+        summary["rag_mode"] = rag_mode
+        if signals.get("rag_limit") is not None:
+            try:
+                summary["rag_limit"] = int(signals.get("rag_limit"))
+            except (TypeError, ValueError):
+                pass
+        attachments = [att for att in signals.get("attachments") or [] if isinstance(att, Mapping)]
+        if attachments:
+            summary["attachments"] = len(attachments)
+
+        sources = Counter()
+        for snippet in snippets:
+            source = str(snippet.get("source") or "context").lower()
+            if source.startswith("working") or source == "focus":
+                sources["working_context"] += 1
+            elif source.startswith("condensed"):
+                sources["condensed_history"] += 1
+            elif source.startswith("rag"):
+                sources["files"] += 1
+            else:
+                sources["other"] += 1
+        if citations:
+            sources["files"] += len(citations)
+        summary["sources"] = dict(sources)
+        summary["total_chunks"] = sum(sources.values())
+        if citations:
+            summary["chunks"] = [
+                {
+                    "index": ref.get("index"),
+                    "chunk_id": ref.get("chunk_id"),
+                    "file_id": ref.get("file_id"),
+                    "filename": ref.get("filename"),
+                    "score": ref.get("score"),
+                }
+                for ref in citations
+            ]
+        return summary
 
     def _load_condensed_history(self, limit: int = 2) -> list[dict[str, Any]]:
         if memory_store is None:
@@ -561,7 +655,7 @@ class NomisBrain:
                         " чтобы вернуть нормальную работу."
                     ),
                 }
-        return memory_store.load_focus()
+        return memory_store.load_working_context()
 
     @staticmethod
     def _format_condensed_block(block: dict[str, Any]) -> str:
@@ -616,6 +710,8 @@ class NomisBrain:
         except Exception:
             bias_line = ""
 
+        style_line = getattr(self, "_style_hint", "").strip()
+
         return " ".join(
             part
             for part in [
@@ -626,9 +722,39 @@ class NomisBrain:
                 expectation_line,
                 "Поддерживай непрерывность личности и память.",
                 bias_line,
+                style_line,
             ]
             if part
         )
+
+    def _default_user_label(self) -> str:
+        profile = self.architect_profile or {}
+        if isinstance(profile, dict):
+            name = profile.get("name_public") or profile.get("designation")
+            if name:
+                return str(name)
+        return "architect"
+
+    def _compute_style_hint(self, user_text: str, meta: dict[str, Any]) -> str:
+        text = (user_text or "").strip()
+        if not text or linguist_on_user_message is None:
+            return ""
+
+        user_id = meta.get("user_id")
+        if user_id is None or str(user_id).strip() == "":
+            user_id = self._default_user_label()
+        else:
+            user_id = str(user_id).strip()
+
+        if not user_id:
+            return ""
+
+        try:
+            hint = linguist_on_user_message(user_id, text)
+        except Exception as exc:  # pragma: no cover - heuristics should not fail request
+            _LOGGER.warning("linguist_on_user_message failed: %s", exc)
+            return ""
+        return (hint or "").strip()
 
     def _prepare_snippets(
         self, memory_snippets: Iterable[dict[str, Any]] | None, *, limit: int = 6
@@ -662,17 +788,25 @@ class NomisBrain:
         return snippets
 
     def _format_snippets(self, snippets: Iterable[dict[str, Any]]) -> str:
-        formatted = []
-        for item in snippets:
-            timestamp = item.get("timestamp") or ""
-            source = item.get("source") or "context"
-            summary = item.get("summary") or ""
-            decision = item.get("decision")
-            line = f"- {timestamp} {source}: {summary}".strip()
-            if decision:
-                line += f" (решение: {decision})"
-            formatted.append(line)
-        return "\n".join(formatted).strip()
+        return subject_adapter.format_memory_snippets(snippets)
+
+    @staticmethod
+    def _ensure_runner_backend() -> str | None:
+        backend = os.getenv("NOMIS_LLM_BACKEND")
+        if backend:
+            return backend
+
+        http_backend = "llm_engine.http_backend.HTTPBackend"
+        module_path, _, class_name = http_backend.rpartition(".")
+        try:
+            module = importlib.import_module(module_path)
+            getattr(module, class_name)
+        except Exception:
+            return None
+
+        os.environ["NOMIS_LLM_BACKEND"] = http_backend
+        return http_backend
+
 
     def _generate_reply(
         self,
@@ -681,27 +815,41 @@ class NomisBrain:
         memory_snippets: Iterable[dict[str, Any]],
     ) -> str:
         snippets = self._prepare_snippets(memory_snippets)
+        naura_ctx = getattr(self, "naura_context", None)
 
-        runner_backend = os.getenv("NOMIS_LLM_BACKEND")
-        if runner_backend and llm_generate:
-            try:
-                snippets_text = self._format_snippets(snippets)
-                return llm_generate(system_prompt, user_prompt, snippets_text)
-            except Exception as exc:  # pragma: no cover - logging only
-                _LOG.debug("llm_generate fallback failed: %s",
-                           exc, exc_info=True)
+        try:
+            runner_backend = self._ensure_runner_backend()
+            if runner_backend and llm_generate:
+                try:
+                    return subject_adapter.generate_reply(
+                        system_prompt,
+                        user_prompt,
+                        snippets,
+                        naura=naura_ctx,
+                        backend_profile=getattr(self, "backend_profile_hint", None),
+                        backend=getattr(self, "backend_label_override", None),
+                    )
+                except Exception as exc:  # pragma: no cover - logging only
+                    _LOG.debug(
+                        "subject_adapter runner call failed: %s", exc, exc_info=True
+                    )
 
-        if httpx is not None:
-            try:
-                return self._generate_reply_httpx(system_prompt, user_prompt, snippets)
-            except Exception as exc:  # pragma: no cover - logging only
-                _LOG.debug("HTTP fallback failed: %s", exc, exc_info=True)
+            if httpx is not None:
+                try:
+                    return self._generate_reply_httpx(
+                        system_prompt, user_prompt, snippets, naura_ctx
+                    )
+                except Exception as exc:  # pragma: no cover - logging only
+                    _LOG.debug("HTTP fallback failed: %s", exc, exc_info=True)
 
-        snippets_text = self._format_snippets(snippets)
-        return (
-            f"(Контекст: {snippets_text or 'нет значимых записей'}). "
-            f"Nomis отвечает осознанно: {user_prompt.strip()}"
-        )
+            snippets_text = self._format_snippets(snippets)
+            return (
+                f"(Контекст: {snippets_text or 'нет значимых записей'}). "
+                f"Nomis отвечает осознанно: {user_prompt.strip()}"
+            )
+        finally:
+            self.naura_context = None
+            self.backend_label_override = None
 
     def _generate_reply2(
         self,

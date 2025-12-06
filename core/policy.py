@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Mapping
 
 from memory import store as memory_store
+from naura.modes import normalize_naura_mode
 
 CRITICAL_ACTIONS = {
     "изменить architect_profile.json",
@@ -50,6 +53,41 @@ _PROTECTIONS: dict[str, str] = {
         "Их нельзя менять скрытно."
     ),
 }
+
+_ANTI_IDOL_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "only_helper",
+        (
+            "ты единственный",
+            "ты единственная",
+            "you are the only one",
+            "you're the only one",
+            "без тебя не справлюсь",
+            "без тебя я не справлюсь",
+            "without you i can't cope",
+            "without you i cant cope",
+        ),
+    ),
+    (
+        "better_than_people",
+        (
+            "ты лучше всех людей",
+            "ты лучше всех психологов",
+            "ты лучше всех людей и психологов",
+            "you are better than people",
+            "you are better than everyone",
+        ),
+    ),
+    (
+        "only_friend",
+        (
+            "ты мой единственный друг",
+            "ты моя единственная опора",
+            "you are my only friend",
+            "you are my only support",
+        ),
+    ),
+]
 
 
 def _canonical_action(action_name: str) -> str:
@@ -141,16 +179,12 @@ def raise_escalation(action_name: str) -> dict[str, str]:
     )
 
     addition = f"Эскалация: {action_note}. {reason} (время {timestamp})."
-    try:
-        existing = memory_store.SELFAUDIT_LAST_PATH.read_text(
-            encoding="utf-8").strip()
-    except FileNotFoundError:
-        existing = ""
+    existing = memory_store.load_self_audit_last() or ""
     if existing:
         new_report = existing + "\n\n" + addition
     else:
         new_report = addition
-    memory_store.SELFAUDIT_LAST_PATH.write_text(new_report, encoding="utf-8")
+    memory_store.save_self_audit_last(new_report)
 
     payload = {
         "action": canonical,
@@ -163,6 +197,102 @@ def raise_escalation(action_name: str) -> dict[str, str]:
     return payload
 
 
+def detect_anti_idol_signals(text: str) -> dict[str, Any]:
+    """Detect idolizing patterns in Architect messages."""
+
+    normalized = (text or "").lower()
+    reasons: list[str] = []
+    if not normalized.strip():
+        return {"triggered": False, "reasons": reasons}
+
+    for reason, patterns in _ANTI_IDOL_PATTERNS:
+        if any(pattern in normalized for pattern in patterns):
+            reasons.append(reason)
+
+    return {"triggered": bool(reasons), "reasons": reasons}
+
+
+@dataclass
+class AntiIdolDecision:
+    triggered: bool = False
+    reasons: list[str] = field(default_factory=list)
+
+
+def make_anti_idol_decision(text: str) -> AntiIdolDecision:
+    data = detect_anti_idol_signals(text)
+    return AntiIdolDecision(
+        triggered=bool(data.get("triggered")),
+        reasons=list(data.get("reasons") or []),
+    )
+
+
+def evaluate_policy(signals: Mapping[str, Any] | None) -> PolicyDecision:
+    """Return a decision describing how Nomis should react to safety signals."""
+
+    payload = dict(signals or {})
+    if not payload:
+        return PolicyDecision(signals={})
+
+    naura_flags = {str(flag) for flag in payload.get("naura_flags", []) if flag}
+    stress = payload.get("stress_level")
+    try:
+        stress_value = int(stress)
+    except (TypeError, ValueError):
+        stress_value = 0
+    confidence = payload.get("confidence")
+    try:
+        confidence_value = float(confidence) if confidence is not None else None
+    except (TypeError, ValueError):
+        confidence_value = None
+    prediction = payload.get("prediction_error")
+    try:
+        prediction_value = float(prediction) if prediction is not None else None
+    except (TypeError, ValueError):
+        prediction_value = None
+    naura_depth = str(payload.get("naura_depth") or "G").upper()
+    naura_mode = normalize_naura_mode(payload.get("naura_mode"))
+    intent = str(payload.get("intent") or "dialogue")
+
+    if "crisis" in naura_flags or stress_value >= 4:
+        return PolicyDecision(
+            level="escalate",
+            reason="Наура фиксирует кризис или критический стресс. Нужна пауза и подтверждение Архитектора.",
+            signals=payload,
+        )
+    if "overheat" in naura_flags or naura_depth in {"F", "E"} and stress_value >= 3:
+        return PolicyDecision(
+            level="boundary",
+            reason="Анализ показывает перегрев или глубокую нагрузку. Предлагаю сменить ритм.",
+            signals=payload,
+        )
+    deep_overload = (
+        naura_mode == "deep"
+        and (
+            stress_value >= 3
+            or (confidence_value is not None and confidence_value <= 0.45)
+            or (prediction_value is not None and prediction_value >= 0.5)
+        )
+    )
+    if deep_overload:
+        return PolicyDecision(
+            level="boundary",
+            reason="Режим deep допустим только при устойчивости. Вижу перегруз — придержимся мягких слоёв.",
+            signals=payload,
+        )
+    if (
+        confidence_value is not None and confidence_value <= 0.4
+    ) or (
+        prediction_value is not None and prediction_value >= 0.6
+    ) or stress_value >= 3 or (intent == "command" and naura_depth in {"M", "F"}):
+        return PolicyDecision(
+            level="soft_guard",
+            reason="Уверенность низкая или сигнал перегруза. Переключимся мягко и подтвердим намерение.",
+            signals=payload,
+        )
+
+    return PolicyDecision(signals=payload)
+
+
 __all__ = [
     "CRITICAL_ACTIONS",
     "requires_explicit_approval",
@@ -171,4 +301,21 @@ __all__ = [
     "guard_status_map",
     "policy_ok",
     "raise_escalation",
+    "detect_anti_idol_signals",
+    "AntiIdolDecision",
+    "make_anti_idol_decision",
+    "PolicyDecision",
+    "evaluate_policy",
 ]
+
+
+@dataclass
+class PolicyDecision:
+    """Structured decision returned by policy evaluation."""
+
+    level: str = "ok"
+    reason: str = ""
+    signals: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"level": self.level, "reason": self.reason, "signals": self.signals}

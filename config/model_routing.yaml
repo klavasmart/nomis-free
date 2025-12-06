@@ -6,5 +6,22 @@ routes:
   patch_apply: coder
   general_reasoning: nomis
 endpoints:
-  nomis:  http://127.0.0.1:8010/v1
+  nomis:  http://127.0.0.1:8088/v1
   coder:  http://127.0.0.1:8011/v1
+
+backends:
+  http:
+    type: http
+    base_url: http://127.0.0.1:8088/v1
+  ollama:
+    type: ollama
+    base_url: http://127.0.0.1:11434
+    model: deepseek-chat:latest
+
+naura_backend_policy:
+  default: "http"
+  mode:
+    fast: "http"
+    deep: "ollama"
+    observe: "http"
+  depth: {}
