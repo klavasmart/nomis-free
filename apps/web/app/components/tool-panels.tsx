@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useChatStore } from '../lib/store'
+import { normalizeMessageList } from '../lib/messages'
 import { API_BASE } from '../lib/api'
 
 export function SearchResultsPanel() {
@@ -63,9 +64,12 @@ export function ArtifactsPanel() {
   const { activeChat, messages } = useChatStore()
   const citations = useMemo(() => {
     if (!activeChat) return []
-    const list = messages[activeChat] ?? []
-    const lastAssistant = [...list].reverse().find((msg) => msg.role === 'assistant' && msg.metadata?.citations?.length)
-    return lastAssistant?.metadata?.citations ?? []
+    const list = normalizeMessageList(messages?.[activeChat], 'artifacts-panel')
+    const lastAssistant = [...list]
+      .reverse()
+      .find((msg) => msg.role === 'assistant' && msg.metadata?.citations?.length)
+    const citationsRaw = lastAssistant?.metadata?.citations
+    return Array.isArray(citationsRaw) ? citationsRaw : []
   }, [activeChat, messages])
   if (!citations.length) return null
   return (

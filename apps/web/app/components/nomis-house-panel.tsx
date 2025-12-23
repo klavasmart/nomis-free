@@ -41,7 +41,10 @@ interface TimelinePoint {
 interface Metrics {
   last_request_id?: string;
   model?: string;
+  model_id?: string;
+  model_label?: string;
   backend?: string;
+  backend_profile?: string;
   ms_ttfb?: number;
   ms_total?: number;
   chunks?: number;
@@ -150,6 +153,9 @@ export function NomisHousePanel({ refreshKey }: { refreshKey: number }) {
   if (!data) return null;
 
   const { climate, focus, self_audit, metrics, confidence_avg, confidence_last, prediction_error_avg, metacognition_state, metacognition_timeline, workspace_events } = data;
+  const modelIdDisplay = metrics?.model_id ?? metrics?.model ?? "—";
+  const modelLabelDisplay =
+    metrics?.model_label ?? metrics?.backend_profile ?? metrics?.backend ?? "—";
   const lastUpdate = climate?.last_update
     ? new Date(climate.last_update).toLocaleTimeString()
     : "не известно";
@@ -355,8 +361,8 @@ export function NomisHousePanel({ refreshKey }: { refreshKey: number }) {
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3 space-y-1">
         <div className="text-[11px] uppercase tracking-wide text-slate-500">Метрики</div>
         <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400">
-          <span>Модель: {metrics?.model || "—"}</span>
-          <span>Backend: {metrics?.backend || "—"}</span>
+          <span>Модель: {modelIdDisplay}</span>
+          <span>Профиль: {modelLabelDisplay}</span>
           <span>Запрос: {metrics?.ms_total ?? "?"} ms</span>
           <span>TTFB: {metrics?.ms_ttfb ?? "?"} ms</span>
         </div>

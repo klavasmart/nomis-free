@@ -63,7 +63,7 @@ while (true) {
 
 ## Быстрая диагностика
 
-* **CORS/blocked:** Network → запрос красный, статус пустой → перезагрузить c Ctrl+F5, проверить `ALLOWED_ORIGINS`.
+* **CORS/blocked:** Network → запрос красный, статус пустой → перезагрузить c Ctrl+F5, проверить `NOMIS_WEB_CORS_ORIGINS` (JSON-массив Origins).
 * **404/500:** Wrong base URL → сравнить `NEXT_PUBLIC_NOMIS_API` и `curl http://wsl.localhost:8081/api/health/ready`.
 * **(failed):** API не доступен из Windows → `API_HOST` должен быть `0.0.0.0`, проверка `http://wsl.localhost:8081/api/health/ready` в Edge/Chrome.
 
