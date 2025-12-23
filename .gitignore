@@ -51,3 +51,29 @@ models/
 
 # Вложенная репа (пока игнорируем)
 open-codex/
+
+# --- Nomis runtime artifacts ---
+/storage/*.db
+/storage/*.db-*
+/storage/scrolls/
+/data/*.db
+/memory/*.db
+/memory/*.jsonl
+/memory/working_context.json
+/memory/continuum*
+/continuum/*.md
+/.run/
+/apps/api/app/*.bak_*
+/apps/api/app/services/*.bak_*
+/bin/*.bak_*
+/[0-9]*
+
+# local web env
+/apps/web/.env.local
+
+# vendored tools
+/vendor/ark-codex/
+
+# runtime memory
+/apps/api/memory/
+/memory/user_profiles/
