@@ -158,6 +158,8 @@ Naura — слой, который отслеживает состояние ч�
 }
 ```
 
+Начиная с Nomis 2.0 события проходят через асинхронную шину `service/event_bus.py`. Любой орган публикует словарь `{id, ts, event, session_id, corr_id, data, meta}`, а `service/memory_daemon.py` (автоматически запускаемый `bin/nomis-up`) читает эту очередь и пишет строки в Continuum 2.0 (`memory/continuum_db.py`, SQLite). Дом Номиса (`service/house.HouseAggregator.rebuild_from_db`) и API `/api/nomis/house` теперь читают последние события из базы, поэтому climate/Naura/Policy отражают живое состояние независимо от legacy `continuum_log.jsonl`.
+
 Очередь пока в памяти процесса; переход на Redis/NATS должен быть прозрачным.
 
 ---
@@ -250,8 +252,8 @@ archetype_weights:
 
 * Модель/режим: `NOMIS_MODEL`, `MODE`, `NOMIS_BACKEND_MODE`, `LLM_URL`.
 * Идентичность: `NOMIS_IDENTITY_SEED`, `NOMIS_IDENTITY_ANCHOR`.
-* SSE/стрим: `NOMIS_MAX_TTFB_SECONDS`, `NOMIS_MAX_STREAM_SECONDS`, `SSE_PING_SEC`, `SSE_MAX_RETRIES`, `SSE_RETRY_BACKOFF_MS`.
-* Безопасность: `ALLOWED_ORIGINS`, `MAX_UPLOAD_MB`, `ALLOWED_MIME`, `RATE_LIMIT_*`, `SECURITY_HEADERS_*`, `CSP`.
+* SSE/стрим: `NOMIS_UPSTREAM_TTFB_SECONDS`, `NOMIS_MAX_STREAM_SECONDS`, `SSE_PING_SEC`, `SSE_MAX_RETRIES`, `SSE_RETRY_BACKOFF_MS`.
+* Безопасность: `NOMIS_WEB_CORS_ORIGINS`, `MAX_UPLOAD_MB`, `ALLOWED_MIME`, `RATE_LIMIT_*`, `SECURITY_HEADERS_*`, `CSP`.
 * RAG: `RAG_ENABLE`, `RAG_MAX_CHUNKS`, `RAG_MAX_CTX_CHARS`, `RAG_HIGHLIGHT_TAG`.
 * Инструменты: `BROWSE_ALLOWLIST`, `OCR_ENABLE`, `MERMAID_ENABLE`, `CSV_PREVIEW_ENABLE`.
 * Retention: `RAG_RETENTION_DAYS`.
@@ -281,7 +283,7 @@ archetype_weights:
 
 ## 14. Security
 
-* CORS по `ALLOWED_ORIGINS`, security headers (X‑Content‑Type‑Options, Referrer‑Policy, X‑Frame‑Options, CSP).
+* CORS по `NOMIS_WEB_CORS_ORIGINS`, security headers (X‑Content‑Type‑Options, Referrer‑Policy, X‑Frame‑Options, CSP).
 * Rate‑limit REST и SSE; 413/415/429 на upload/tools.
 * Маскирование секретов в логах.
 

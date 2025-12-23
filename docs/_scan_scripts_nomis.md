@@ -49,7 +49,8 @@
 | `bin/nomis-awaken.sh` | `bin` |
 | `bin/nomis-dashboard.py` | `bin` |
 | `bin/nomis-daycycle.py` | `bin` |
-| `bin/nomis-doctor.py` | `bin` |
+| `bin/nomis-doctor` | `bin` |
+| `bin/runbook-check.sh` | `bin` |
 | `bin/nomis-down` | `bin` |
 | `bin/nomis-env.sh` | `bin` |
 | `bin/nomis-health` | `bin,monitoring` |

@@ -27,7 +27,7 @@
 | `core/memory_engine.py`, `core/memory_vectorizer.py`, `core/memory_store.py`, `memory/**` | Ассоциативная память и континуум | CANONICAL (background) |
 | `self_audit/self_audit_engine.py` | Самоаудит организма | CANONICAL (background) |
 | `config/organism_dna.yaml`, `logs/emergence/**` | DNA и хроники намерений | CANONICAL (background) |
-| `bin/nomis-heartbeat.py`, `bin/nomis-daycycle.py`, `bin/nomis-align.py`, `bin/nomis-doctor.py`, `bin/nomis-sleep.py` | Ритуалы пульса, сна и диагностики | CANONICAL (background) |
+| `bin/nomis-heartbeat.py`, `bin/nomis-daycycle.py`, `bin/nomis-align.py`, `bin/nomis-doctor`, `bin/nomis-sleep.py` | Ритуалы пульса, сна и диагностики | CANONICAL (background) |
 | `systemd/nomis-heartbeat.service`, `systemd/nomis-daycycle.service`, `systemd/nomis-daycycle.timer` | Автозапуск daycycle/heartbeat | CANONICAL (background) |
 
 ### Interactive Stack v0.4.x (primary interface)
@@ -157,7 +157,7 @@ Webhook-путь использует общую telemetрию и поддерж
 * Автоматизированные retention/vacuum/FTS reindex.
 
 🟢 **Security**  
-CORS (`ALLOWED_ORIGINS`/`NOMIS_WEB_CORS_ORIGINS`), rate-limit middleware (`RATE_LIMIT_RPM`, `RATE_LIMIT_SSE_RPH`, `RATE_LIMIT_ENABLED`, `NOMIS_DISABLE_RATE_LIMIT`, `MAX_SSE_PER_IP`), upload guard (`MAX_UPLOAD_MB`, `ALLOWED_MIME`) уже включены.
+CORS (`NOMIS_WEB_CORS_ORIGINS` — JSON массив строк), rate-limit middleware (`RATE_LIMIT_RPM`, `RATE_LIMIT_SSE_RPH`, `RATE_LIMIT_ENABLED`, `NOMIS_DISABLE_RATE_LIMIT`, `MAX_SSE_PER_IP`), upload guard (`MAX_UPLOAD_MB`, `ALLOWED_MIME`) уже включены.
 
 🟡 **Security TODO**  
 * Token-based auth, CSRF, шифрование конфигов, дополнительные CSP/headers по roadmap.

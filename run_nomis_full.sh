@@ -7,21 +7,22 @@ set -e
 echo "🧠  [Nomis Launcher] Initializing local ecosystem..."
 
 # === CONFIG ===
-LLM_PORT=8088
+LLM_PORT=8000
 NOMIS_PORT=8090
-MODEL_PATH="models/active/current.gguf"
+MODEL_PATH="models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
 VENV="dml-env"
 
 # === CHECK MODEL SERVER ===
+ABS_MODEL_PATH="$(readlink -f "$MODEL_PATH")"
 if ! sudo lsof -i :$LLM_PORT >/dev/null 2>&1; then
   echo "🚀  Starting LlamaCPP model server on port $LLM_PORT..."
   nohup conda run -n "$VENV" python -m llama_cpp.server \
-    --model "$MODEL_PATH" \
+    --model "$ABS_MODEL_PATH" \
     --port "$LLM_PORT" \
     --chat_format chatml \
     --n_ctx 4096 \
     --n_threads 8 \
-    --host 127.0.0.1 \
+    --host 0.0.0.0 \
     > logs/llama_cpp.out.log 2>&1 &
   sleep 5
 else

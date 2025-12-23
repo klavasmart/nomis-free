@@ -3,7 +3,7 @@ set -euo pipefail
 PROMPT="${1:-}"
 [ -z "$PROMPT" ] && { echo "usage: $0 \"ваш вопрос\""; exit 1; }
 
-BASE="${LLM_URL:-http://127.0.0.1:8010/v1}"
+BASE="${LLM_URL:-http://127.0.0.1:8000/v1}"
 MODEL="${NOMIS_MODEL:-nomis}"
 
 curl -s -X POST "${BASE%/}/chat/completions" \

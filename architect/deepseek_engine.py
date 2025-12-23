@@ -12,12 +12,15 @@ class DeepseekEngine:
         memory_path: str | Path | None = None,
         memory_dir: str | None = None,
         model_name: str = "deepseek-coder:1.3b-instruct-q4_K_M",
+        model_path: str | Path | None = None,
     ):
         base_path = memory_path or memory_dir or Path("memory/architect/")
         self.memory_dir = Path(base_path)
         self.history_file = self.memory_dir / "history.jsonl"
         self.db_file = self.memory_dir / "history.db"
         self.model_name = model_name
+        self.model_path = Path(model_path) if model_path else None
+        self.architect_log = self.memory_dir / "architect_entries.jsonl"
         self.ollama_url = "http://localhost:11434/api/generate"
 
         self.memory_dir.mkdir(parents=True, exist_ok=True)
@@ -84,3 +87,16 @@ class DeepseekEngine:
             (f"%{query}%", f"%{query}%", limit),
         )
         return cur.fetchall()
+
+    def architect_ask(self, prompt: str) -> str:
+        response = self.ask(prompt)
+        entry = {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "prompt": prompt,
+            "response": response,
+            "model": self.model_name,
+        }
+        self.architect_log.parent.mkdir(parents=True, exist_ok=True)
+        with self.architect_log.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return response

@@ -5,7 +5,7 @@
 # --------------------------------------------
 
 # Настройки
-PORT=9000
+PORT=8000
 BIN_PATH="$HOME/nomis_project/llama.cpp/build/bin/llama-server"
 
 # Проверяем наличие бинаря
@@ -30,4 +30,5 @@ echo "Модель: $MODEL"
 echo "Порт: $PORT"
 
 # Запуск сервера
-"$BIN_PATH" --port "$PORT" --model "$MODEL"
+ABS_MODEL="$(readlink -f "$MODEL")"
+"$BIN_PATH" --port "$PORT" --model "$ABS_MODEL"

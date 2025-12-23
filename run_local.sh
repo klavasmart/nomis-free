@@ -4,8 +4,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export PYTHONPATH="$ROOT${PYTHONPATH:+":$PYTHONPATH"}"
 
+export LLM_PORT="${LLM_PORT:-8000}"
+export LLM_BIND_HOST="${LLM_BIND_HOST:-0.0.0.0}"
 export LLM_HOST="${LLM_HOST:-127.0.0.1}"
-export LLM_PORT="${LLM_PORT:-8010}"
 export NOMIS_MODEL="${NOMIS_MODEL:-nomis}"
 export LLM_URL="${LLM_URL:-http://$LLM_HOST:$LLM_PORT/v1}"
 export NOMIS_LLM_BACKEND="${NOMIS_LLM_BACKEND:-llm_engine.local_llama_backend.LocalLlamaBackend}"
@@ -14,7 +15,13 @@ if [[ "$NOMIS_LLM_BACKEND" == "llm_engine.local_llama_backend.LocalLlamaBackend"
     USE_LOCAL_BACKEND=1
 fi
 
-LLM_MODEL_PATH="${NOMIS_LOCAL_MODEL_PATH:-$ROOT/models/active/current.gguf}"
+LLM_MODEL_PATH="${NOMIS_LOCAL_MODEL_PATH:-$ROOT/models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf}"
+if LLM_MODEL_PATH="$(readlink -f "$LLM_MODEL_PATH" 2>/dev/null)"; then
+    :
+else
+    echo "[nomis] unable to resolve absolute path for model" >&2
+    exit 1
+fi
 LLM_CHAT_FORMAT="${NOMIS_LLM_CHAT_FORMAT:-chatml}"
 LLM_CTX="${NOMIS_LLM_CTX:-4096}"
 LLM_THREADS="${NOMIS_LLM_THREADS:-8}"
@@ -26,7 +33,7 @@ check_llm() {
     python3 - <<'PY'
 import http.client, os, sys
 host = os.getenv("LLM_HOST", "127.0.0.1")
-port = int(os.getenv("LLM_PORT", "8010"))
+port = int(os.getenv("LLM_PORT", "8000"))
 try:
     conn = http.client.HTTPConnection(host, port, timeout=2)
     conn.request("GET", "/v1/models")
@@ -43,12 +50,12 @@ start_llm() {
         echo "        Set NOMIS_LOCAL_MODEL_PATH to your GGUF file." >&2
         return 1
     fi
-    echo "[nomis] starting local llama_cpp.server on $LLM_HOST:$LLM_PORT"
+    echo "[nomis] starting local llama_cpp.server on $LLM_BIND_HOST:$LLM_PORT"
     echo "        model: $LLM_MODEL_PATH"
     local cmd=(python3 -m llama_cpp.server
         --model "$LLM_MODEL_PATH"
         --model_alias "$NOMIS_MODEL"
-        --host "$LLM_HOST"
+        --host "$LLM_BIND_HOST"
         --port "$LLM_PORT"
         --chat_format "$LLM_CHAT_FORMAT"
         --n_ctx "$LLM_CTX"

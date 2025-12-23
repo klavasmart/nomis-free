@@ -3,7 +3,7 @@ set -euo pipefail
 QUESTION="${1:-}"
 [ -z "$QUESTION" ] && { echo "usage: $0 \"ваш вопрос\""; exit 1; }
 
-BASE="${LLM_URL:-http://127.0.0.1:8010/v1}"
+BASE="${LLM_URL:-http://127.0.0.1:8000/v1}"
 MODEL="${NOMIS_MODEL:-nomis}"
 BASE="$(bash -lc 'f(){ b="${1%/}"; [[ "$b" == *"/v1" ]] || b="$b/v1"; printf "%s" "$b"; }; f '"$BASE"'' )"
 
