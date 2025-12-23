@@ -22,6 +22,9 @@ from memory import condense as memory_condense
 from memory import store as memory_store
 from memory import tasks as memory_tasks
 from self_audit import check_identity as self_audit
+from naura.integration import evaluate_naura, apply_naura_layer
+from naura.rituals import annotate_checkin_status, generate_exit_actions
+from service import backend_policy
 
 try:  # pragma: no cover - voice layer may be optional in tests
     from voice.speech_out import speak_text
@@ -35,6 +38,7 @@ except Exception:  # pragma: no cover - graceful fallback when voice absent
 
 TZ = ZoneInfo("Europe/Chisinau")
 STRESS_THRESHOLD = 2
+DEFAULT_BACKEND_PROFILE = "fast"
 
 memory_store.configure_memory_root()
 brain = NomisBrain()
@@ -366,7 +370,12 @@ def _log_memory_request(path: str, summary: str, brain: NomisBrain) -> None:
 
 
 def _log_architect_input(session: SessionState, intent: str, text: str) -> None:
-    _log_event(session.architect_display, intent, _shorten_text(text))
+    _log_event(
+        session.architect_display,
+        intent,
+        _shorten_text(text),
+        extra={"meta": {"channel": "cli"}},
+    )
 
 
 def _read_condensed_tail(limit: int = 2) -> str:
@@ -555,6 +564,7 @@ class SessionState:
     session_open: bool = True
     architect_display: str = field(init=False)
     address_options: list[str] = field(init=False)
+    naura_meta: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         profile = self.brain.architect_profile or {}
@@ -640,6 +650,10 @@ def start_session() -> dict[str, Any]:
     extras.setdefault("connection_quality",
                       internal_state.get("connection_quality"))
 
+    session.naura_meta.setdefault("naura_state", {})
+    session.naura_meta.setdefault("entry_check_pending", True)
+    annotate_checkin_status(session.naura_meta, extras)
+
     reply = _make_response(
         session,
         rtype="reply",
@@ -654,13 +668,16 @@ def start_session() -> dict[str, Any]:
     return {"session_id": session_id, "reply": reply}
 
 
-def send_message(session_id: str, text: str) -> dict[str, Any]:
+def send_message(session_id: str, text: str, meta: dict[str, Any] | None = None) -> dict[str, Any]:
     """Route Architect input through the active Nomis brain and return structured output."""
 
     _refresh_memory_root()
     session = _SESSIONS.get(session_id)
     if session is None or not session.session_open:
         raise ValueError(f"Unknown or closed session: {session_id}")
+    meta = meta or {}
+    if isinstance(meta, dict):
+        session.naura_meta.update({k: v for k, v in meta.items() if k.startswith("naura_")})
 
     stripped = text.strip()
     expected_intent = _load_expected_intent()
@@ -837,6 +854,39 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
             confidence=0.9,
         )
 
+    naura_snapshot: dict[str, Any] | None = None
+    backend_profile_hint = DEFAULT_BACKEND_PROFILE
+    backend_label_hint: str | None = None
+    if actual_intent == "dialogue":
+        try:
+            session.naura_meta.setdefault("session_id", session.session_id)
+            extra_payload = {"session_id": session.session_id}
+            if isinstance(meta, dict):
+                extra_payload.update({k: v for k, v in meta.items() if k.startswith("naura_")})
+            naura_snapshot = evaluate_naura(
+                session=session.naura_meta,
+                user_message=stripped,
+                extras=extra_payload,
+            )
+            decision_block = naura_snapshot.get("decision") if isinstance(naura_snapshot, dict) else {}
+            depth_hint = (
+                (decision_block or {}).get("depth")
+                or naura_snapshot.get("depth")
+                if isinstance(naura_snapshot, dict)
+                else None
+            )
+            backend_profile_hint = (
+                "deep" if isinstance(depth_hint, str) and depth_hint.upper() in {"E", "M", "F"} else DEFAULT_BACKEND_PROFILE
+            )
+            backend_label_hint = backend_policy.select_backend_for_naura(
+                (decision_block or {}).get("mode"),
+                depth_hint,
+            )
+        except Exception:
+            naura_snapshot = None
+
+    setattr(session.brain, "backend_profile_hint", backend_profile_hint)
+    setattr(session.brain, "backend_label_override", backend_label_hint)
     _log_architect_input(session, "dialogue", stripped)
     bundle = chat_loop.user_input(session.brain, stripped)
     formatted = _format_reply(bundle, session.debug_mode)
@@ -849,11 +899,53 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
         "continuum_entry": bundle.get("continuum_entry"),
     }
     if "route" in bundle:
-        extras["route"] = bundle["route"]
+        route_meta = dict(bundle["route"])
+        if naura_snapshot and "backend_profile" not in route_meta:
+            depth_tag = str(
+                naura_snapshot.get("depth")
+                or naura_snapshot.get("decision", {}).get("depth")
+                or ""
+            ).upper()
+            route_meta["backend_profile"] = "deep" if depth_tag in {"E", "M", "F"} else "fast"
+        if backend_label_hint:
+            route_meta.setdefault("backend", backend_label_hint)
+            route_meta.setdefault("backend_label", backend_label_hint)
+        extras["route"] = route_meta
+    if backend_label_hint:
+        extras["backend"] = backend_label_hint
+        extras["backend_profile"] = backend_profile_hint
+        extras["llm_backend"] = {
+            "label": backend_label_hint,
+            "profile": backend_profile_hint,
+        }
     if "reflection" in bundle:
         extras["reflection"] = bundle["reflection"]
     if intent_prediction:
         extras["intent_prediction"] = intent_prediction
+    if isinstance(meta, dict) and meta.get("naura_force_deep"):
+        extras.setdefault("policy_guard", {})["naura_force_deep"] = True
+        extras.setdefault("policy", {})["naura_force_deep"] = True
+    anti_idol_decision = policy.make_anti_idol_decision(stripped)
+    if getattr(anti_idol_decision, "triggered", False):
+        extras.setdefault("policy", {})["anti_idol"] = {
+            "triggered": True,
+            "reasons": list(getattr(anti_idol_decision, "reasons", [])),
+        }
+    if naura_snapshot:
+        naura_mode = naura_snapshot.get("mode") or naura_snapshot.get("decision", {}).get("mode")
+        naura_depth = naura_snapshot.get("depth") or naura_snapshot.get("decision", {}).get("depth")
+        decision_block = (
+            naura_snapshot.get("decision")
+            if isinstance(naura_snapshot, dict)
+            else None
+        )
+        extras["naura"] = {
+            "mode": naura_mode,
+            "depth": naura_depth,
+            "risk_flags": naura_snapshot.get("risk_flags") or naura_snapshot.get("flags") or [],
+        }
+        if isinstance(decision_block, dict):
+            extras["naura"]["decision"] = dict(decision_block)
 
     final_text = formatted
     if (
@@ -877,16 +969,36 @@ def send_message(session_id: str, text: str) -> dict[str, Any]:
     if isinstance(continuum_entry, dict):
         summary = continuum_entry.get("summary") or summary
         decision = continuum_entry.get("decision")
+    meta_block: dict[str, Any] = {"channel": "cli"}
+    if "route" in extras:
+        meta_block["route"] = extras["route"]
+    policy_meta: dict[str, Any] = {}
+    policy_block = extras.get("policy") if isinstance(extras.get("policy"), dict) else {}
+    anti_idol_meta = policy_block.get("anti_idol") if isinstance(policy_block, dict) else None
+    if isinstance(anti_idol_meta, dict):
+        policy_meta["anti_idol_trigger"] = bool(anti_idol_meta.get("triggered"))
+        policy_meta["anti_idol_reasons"] = list(anti_idol_meta.get("reasons") or [])
+    if isinstance(policy_block, dict) and policy_block.get("naura_force_deep"):
+        policy_meta["naura_force_deep"] = True
+    if policy_meta:
+        meta_block["policy"] = policy_meta
+    log_extra: dict[str, Any] | None = {"meta": meta_block}
+    if "naura" in extras:
+        log_extra["naura"] = extras["naura"]
     _log_event(
         "Nomis",
         "dialogue",
         summary,
         decision=decision,
         confidence=confidence,
+        extra=log_extra,
     )
 
     if confidence is not None and confidence < 0.5:
         extras["metacognition_hint"] = "low_confidence"
+
+    setattr(session.brain, "backend_profile_hint", None)
+    setattr(session.brain, "backend_label_override", None)
 
     return _make_response(
         session,
@@ -932,6 +1044,20 @@ def end_session(session_id: str, reason: str | None = None) -> dict[str, Any]:
         workspace_event=True,
     )
 
+    exit_extras: dict[str, Any] = {}
+    actions = generate_exit_actions(session.naura_meta.get("naura_state"))
+    if actions:
+        exit_extras["naura_exit_actions"] = actions
+        try:
+            memory_store.append_continuum_event(
+                source="Naura",
+                intent="naura-exit",
+                summary="Наура завершает сессию и предлагает ритуал выхода",
+                extra={"session_id": session.session_id, "actions": actions},
+            )
+        except Exception:
+            pass
+
     return _make_response(
         session,
         rtype="exit",
@@ -940,6 +1066,7 @@ def end_session(session_id: str, reason: str | None = None) -> dict[str, Any]:
         voice_privacy=True,
         continuum_logged=False,
         confidence=0.9,
+        extras=exit_extras or None,
     )
 
 

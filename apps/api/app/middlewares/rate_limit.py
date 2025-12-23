@@ -29,10 +29,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.rpm = max(1, settings.rate_limit_per_min)
         self.sse_rph = max(1, settings.rate_limit_sse_rph)
         self.max_sse = max(1, settings.max_sse_per_ip)
+        self.disable_local = settings.rate_limit_disable_local
 
     async def dispatch(self, request: Request, call_next):
         ip = request.client.host if request.client else 'unknown'
         now = time.time()
+        if self._should_bypass(ip, request):
+            return await call_next(request)
         if self._is_sse(request):
             return await self._handle_sse(ip, now, request, call_next)
         return await self._handle_rest(ip, now, request, call_next)
@@ -67,3 +70,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     def _is_sse(request: Request) -> bool:
         accept = request.headers.get('accept') or request.headers.get('Accept') or ''
         return 'text/event-stream' in accept
+
+    def _should_bypass(self, ip: str, request: Request) -> bool:
+        if not self.disable_local:
+            return False
+        path = request.url.path or ''
+        if ip in {'127.0.0.1', '::1', 'localhost'}:
+            return True
+        if path.startswith('/api/health'):
+            return True
+        if path == '/api/nomis/house':
+            return True
+        if path.startswith('/api/metrics'):
+            return True
+        return False

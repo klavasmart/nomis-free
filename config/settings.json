@@ -1,5 +1,5 @@
 {
   "project_name": "Nomis",
-  "default_model": "models/heavy_model/deepseek-llm-7b-base.Q4_K_M.gguf",
+  "default_model": "models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf",
   "fast_model": "models/fast_model"
 }

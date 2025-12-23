@@ -83,6 +83,7 @@ class ChatSession:
         response = result["response"]
         continuum_entry = dict(result.get("continuum_entry", {}))
         continuum_entry.setdefault("timestamp", _current_timestamp())
+        continuum_entry.setdefault("confidence", 0.7)
         memory_store.append_continuum(continuum_entry)
         self._maybe_update_focus(text, continuum_entry)
         payload = {
@@ -146,7 +147,7 @@ def start_session(brain: NomisBrain) -> str:
     return _ACTIVE_SESSION.start_session()
 
 
-def user_input(brain: NomisBrain, text: str) -> dict[str, str]:
+def user_input(brain: NomisBrain, text: str, *, context: dict[str, Any] | None = None) -> dict[str, str]:
     """Send user text to the active session and persist the exchange."""
 
     global _ACTIVE_SESSION

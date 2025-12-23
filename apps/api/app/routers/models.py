@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from apps.api.app.services.llm import NOMIS_MODEL
+
 router = APIRouter(prefix="/api/models", tags=["models"])
 
 MODELS = [
-    {"id": "nomis-stub", "name": "Nomis Stub", "max_tokens": 2048},
-    {"id": "nomis-heavy", "name": "Nomis Heavy (GGUF)", "max_tokens": 4096},
+    {
+        "id": NOMIS_MODEL,
+        "name": "Nomis (local Mistral)",
+        "max_tokens": 4096,
+    }
 ]
 
 

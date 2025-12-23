@@ -41,19 +41,18 @@ def _normalize_root(base: Path) -> Path:
 
 
 def configure_memory_root(base_path: Path | str | None = None) -> Path:
-    """Rebind memory storage paths, honoring NOMIC_MEMORY_DIR overrides."""
+    """Rebind memory storage paths, honoring MEMORY_ROOT or NOMIC_MEMORY_DIR overrides."""
 
     global MEMORY_ROOT, PERSONA_PATH, CONTINUUM_PATH, WORKING_CONTEXT_PATH, ARCHITECT_PROFILE_PATH
     global BACKUP_DIR, SELFAUDIT_LAST_PATH, BACKUP_MANIFEST_PATH
 
-    if base_path is None:
-        env_override = os.getenv("NOMIC_MEMORY_DIR")
-        if env_override:
-            base = Path(env_override)
-        else:
-            base = DEFAULT_MEMORY_ROOT
-    else:
+    env_override = os.getenv("MEMORY_ROOT") or os.getenv("NOMIC_MEMORY_DIR")
+    if env_override:
+        base = Path(env_override)
+    elif base_path is not None:
         base = Path(base_path)
+    else:
+        base = DEFAULT_MEMORY_ROOT
 
     root = _normalize_root(base)
     root.mkdir(parents=True, exist_ok=True)
@@ -122,6 +121,20 @@ def save_identity(payload: dict[str, Any]) -> None:
     if not isinstance(payload, dict):
         raise TypeError("Persona payload must be a dictionary")
     _write_with_backup(PERSONA_PATH, payload, prefix="persona_memory")
+
+
+def load_self_audit_last() -> str | None:
+    """Return the last self-audit report string."""
+
+    if not SELFAUDIT_LAST_PATH.exists():
+        return None
+    return SELFAUDIT_LAST_PATH.read_text(encoding="utf-8") or None
+
+
+def save_self_audit_last(report: str) -> None:
+    """Persist the last self-audit report."""
+
+    SELFAUDIT_LAST_PATH.write_text(str(report), encoding="utf-8")
 
 
 def update_identity(patch: dict[str, Any]) -> dict[str, Any]:
@@ -267,6 +280,8 @@ def append_continuum_event(
 ) -> dict[str, Any]:
     """Append a structured continuum event with consistent defaults."""
 
+    if confidence is None and source == "Nomis":
+        confidence = 0.7
     payload: dict[str, Any] = {
         "source": source,
         "intent": intent,
@@ -446,3 +461,100 @@ __all__ = [
     "update_identity",
     "SELFAUDIT_LAST_PATH",
 ]
+
+def save_working_context(payload):
+    """Persist working context to memory/working_context.json (JSON)."""
+    import json
+    from pathlib import Path
+
+    # попытка использовать существующие корни/пути
+    if "configure_memory_root" in globals():
+        try:
+            configure_memory_root()
+        except Exception:
+            pass
+
+    memory_root = globals().get("MEMORY_ROOT") or Path("memory")
+    try:
+        memory_root.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
+    wc_path = globals().get("WORKING_CONTEXT_PATH") or (memory_root / "working_context.json")
+
+    obj = payload if isinstance(payload, dict) else {}
+    normalizer = globals().get("normalize_working_context")
+    if callable(normalizer):
+        try:
+            obj = normalizer(obj)
+        except Exception:
+            obj = payload if isinstance(payload, dict) else {}
+
+    tmp = wc_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(wc_path)
+
+
+def load_working_context():
+    """Load working context from memory/working_context.json.
+
+    Returns dict with safe defaults. If file missing/corrupt — creates defaults.
+    """
+    import json
+    from pathlib import Path
+
+    if "configure_memory_root" in globals():
+        try:
+            configure_memory_root()
+        except Exception:
+            pass
+
+    memory_root = globals().get("MEMORY_ROOT") or Path("memory")
+    try:
+        memory_root.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
+    wc_path = globals().get("WORKING_CONTEXT_PATH") or (memory_root / "working_context.json")
+
+    defaults = {
+        "focus": "",
+        "next_step": "",
+        "notes": [],
+        "expected_intent": "dialogue",
+    }
+
+    if not wc_path.exists():
+        # если есть save_working_context — используем её, иначе пишем напрямую
+        saver = globals().get("save_working_context")
+        if callable(saver):
+            try:
+                saver(defaults)
+            except Exception:
+                wc_path.write_text(json.dumps(defaults, ensure_ascii=False, indent=2), encoding="utf-8")
+        else:
+            wc_path.write_text(json.dumps(defaults, ensure_ascii=False, indent=2), encoding="utf-8")
+        return defaults
+
+    try:
+        raw = wc_path.read_text(encoding="utf-8")
+        obj = json.loads(raw) if raw.strip() else {}
+    except Exception:
+        obj = {}
+
+    if not isinstance(obj, dict):
+        obj = {}
+
+    # нормализация, если у вас уже есть normalize_working_context()
+    normalizer = globals().get("normalize_working_context")
+    if callable(normalizer):
+        try:
+            obj = normalizer(obj)
+        except Exception:
+            pass
+
+    # гарантируем минимальные ключи
+    for k, v in defaults.items():
+        obj.setdefault(k, v)
+
+    return obj

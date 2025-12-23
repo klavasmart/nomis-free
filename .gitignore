@@ -80,3 +80,4 @@ open-codex/
 
 # allow env template
 !/apps/web/.env.local.example
+/naura/

@@ -6,14 +6,61 @@ Nomis теперь живёт в одном процессе: LLaMA, долго�
 
 Если нужен подробный разбор (циклы размышления, миграции памяти, настройки), смотри `docs/ARCHITECTURE.md`. Ниже — практическое руководство.
 
+## Карта документации
+
+| Когда читать | Документ | Статус |
+| --- | --- | --- |
+| Быстрый запуск, dev-ритуалы | `README.md`, `docs/OPERATIONS.md`, `docs/RUNBOOK.md` | Канон Nomis-Web (LLM 8010 ↔ API 8081 ↔ Web 3000). |
+| Архитектура и органы | `docs/ARCHITECTURE.md`, `docs/NOMIS_ORGANICA.md`, `docs/PLAMYA_TENI_SPEC_FULL.md` | Описывают разговорный движок, Науру, Дом Номиса и органы Пламени Тени. |
+| Континуум и климат | `docs/CONTINUUM.md`, `docs/manifest_anima_continuum.md`, `final_manifest.txt` | Журнал состояний, meta-anchors и климат дома. |
+| Контракты и API | `docs/API.md`, `docs/HTTP_CONTRACT.md`, `docs/CONTRACTS_v0.1.md`, `docs/SUBJECT_ADAPTER.md` | Формальные payload’ы House, SSE и Subject Adapter. |
+| Дорожные карты | `docs/ROADMAP.md`, `docs/ROADMAP_PLAMYA.md`, `docs/realization_status_v0.2.md` | Актуальные спринты, вектор Organica и статус органа/legacy. |
+| Историческая архитектура | `docs/ARCHITECTURE_OVERVIEW.md`, `docs/ARCHITECTURE_REAL*.md` | Legacy-снимки (до Nomis-Web v0.4.x); используйте только для ретроспективы. |
+
+`docs/INDEX.md` дублирует этот список с ссылками на каталоги и явно помечает legacy-материалы.
+
 ## Codex bootstrap — одна команда
 
-1. Запусти `sudo ./bin/env-sync` один раз, чтобы создать `/etc/nomis.env`. Там лежат все переменные: `API_HOST`, `LLM_URL`, `MODE` (`proxy` включает локальный llama.cpp, `embedded` — готовый апстрим), пути к `storage/`, `logs/`, каталогу моделей.
+1. Запусти `sudo ./bin/env-sync` один раз, чтобы создать `/etc/nomis.env`. Там лежат все переменные: `API_HOST`, `LLM_URL`, `MODE` (`proxy` включает локальный llama.cpp, `embedded` — готовый апстрим), пути к `storage/`, `logs/`, каталогу моделей. **Важно:** перед `make up` выполни `conda deactivate` — каноничный стек использует `${PROJECT_ROOT}/.venv`, и скрипты завершатся, если `CONDA_PREFIX` активен.
 2. Выполни `make up`. Цепочка `env-sync → llm-up → api-up → web-up` создаёт директории, синхронизирует `.env`, поднимает llama.cpp (если надо), FastAPI (`apps/api`) и Next.js (`apps/web`). Логи — в `logs/*.log`, PID'ы — там же.
 3. Для остановки используй `make down` (грейсфул по PID + `pkill`). Диагностики: `make health` (curl `/api/health/*`, `/api/metrics`, `/v1/models` + хвосты логов) и `make logs` (`tail -f logs/api.log logs/web.log logs/llm.log`).
 4. Если нужен автозапуск в WSL/systemd — положи `systemd/nomis-*.service` в `/etc/systemd/system`, добавь `WantedBy=multi-user.target` и включи `systemctl enable --now nomis-{llm,api,web}`. Они вызывают те же `bin/*-up --foreground`, поэтому остаются идемпотентны.
+5. Python-окружение теперь локальное (`.venv`). См. раздел «Python Environment» ниже.
+
+## Python Environment
+
+Nomis 2.0 использует единое виртуальное окружение `.venv` (без Miniconda). Чтобы пересобрать его заново:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+make up
+```
+
+Команды `make up`/`make down` автоматически активируют `.venv`, запускают `bin/llm-up` и `bin/api-up` и больше не зависят от `/root/miniconda3/envs/dml-env`.
+5. Начиная с Nomis 2.0 `make up` автоматически подн
+
+## Model Assets
+
+Весь стек теперь крутится на одной модели — `models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf`. Симлинки `models/active.gguf`, `models/fast_model/*.gguf` и `models/heavy_model/model.gguf` указывают именно на неё, поэтому `bin/llm-up`, тесты и любые сторонние скрипты всегда читают одинаковый вес. Если нужно обновить модель, положи новый `.gguf` в `models/mistral-7b/`, переключи `models/active/current.gguf` на него и перезапусти `make up` — остальные пути подтянутся автоматически.
+имает `service.memory_daemon`, который подписывается на `service/event_bus` и пишет события в `memory/continuum.db`. Логи демона — в `logs/memory.log`; следите, чтобы он был жив перед нагрузочными тестами.
 
 Скрипты в `bin/` используют `set -Eeuo pipefail`, печатают подсказки (`[nomis-*]`) и сами подсказывают, что делать: отсутствует модель — проверяй `NOMIS_MODEL_PATH`, порт 8010 занят — смотри `ss -ltnp | grep 8010`, LLM молчит >90 с — проверь `logs/llm.log` и число потоков.
+
+### Каноничный цикл запуска
+
+Единственный поддерживаемый путь — всегда выполнять `make down && make up` (альтернатива: `./bin/nomis-down && ./bin/nomis-up`). Первая команда гарантированно гасит остаточные PID, вторая последовательно вызывает `env-sync → llm-up → api-up → web-up`, а затем печатает зелёные health-чекпоинты и итоговые адреса сервисов. После каждого старта сверяй, что в `logs/api.log` есть строка `Uvicorn running...`, а `curl -fsS http://127.0.0.1:8081/api/prompts` отвечает `200` — только после этого открывай http://localhost:3000.
+
+### Ручной запуск по сервисам
+
+1. `./bin/env-sync` — синхронизирует `/etc/nomis.env`, `.env`, `.env.local` (в WSL автоматически пропишет `http://wsl.localhost:8081`).
+2. `./bin/llm-up --foreground` — поднимает llama.cpp на `127.0.0.1:8010/v1` и следит за моделью.
+3. `cd apps/api && ../../.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8081 --log-config ../../logging.ini` — Uvicorn обязан вывести `Uvicorn running...`.
+4. `cd apps/web && npm install && npm run dev` — фронтенд слушает `127.0.0.1:3000` и ходит в API через `NEXT_PUBLIC_NOMIS_API`.
+5. Проверки: `curl -fsS http://127.0.0.1:8081/api/health/live`, `curl -fsS http://127.0.0.1:8081/api/prompts`, `curl -fsS http://127.0.0.1:8010/v1/models`.
+6. Для Web→API связки в WSL открой в браузере `http://localhost:3000` (Windows) — CORS/ERR_CONNECTION_REFUSED исчезают благодаря `wsl.localhost`.
+7. Запусти `./bin/diag-runtime.sh`, чтобы убедиться, что health, prompts и `/api/nomis/house` доступны до начала задач.
 
 ### Самопроверка и «10 минут тишины»
 
@@ -104,7 +151,7 @@ location / {
 
 - `NOMIS_WEB_MAX_UPLOAD_MB` (20 МБ по умолчанию) и `NOMIS_WEB_UPLOAD_ALLOWLIST` (`text/`, `image/`, `application/pdf`) управляют загрузками. Файлы проверяются через `python-magic`, пересчитывается SHA256, дубликаты reuse'ят существующий файл.
 - `NOMIS_WEB_RATE_LIMIT_PER_MIN` (60 rq/min) включает встроенный per-IP лимитер. При флуде SSE вернёт `429` и `Retry-After`.
-- CORS управляется `NOMIS_WEB_CORS_ORIGINS` (по умолчанию `http://localhost:3000`). Неизвестный Origin блокируется на входе.
+- CORS управляется `NOMIS_WEB_CORS_ORIGINS` (JSON-массив строк вроде `["http://localhost:3000","http://127.0.0.1:3000"]`). Неизвестный Origin блокируется на входе.
 - Логи (`logs/*.log`) держим под `logrotate` (пример: `logs/*.log { rotate 7 daily size 50M copytruncate }`).
 - Для `python-magic` на WSL установи `libmagic`: `sudo apt install libmagic1`.
 - Ограничения upload: `MAX_UPLOAD_MB`, `ALLOWED_MIME`; ошибки отдаются 413/415. Browse использует `BROWSE_ALLOWLIST` (CSV доменов, только `https`) и кэш `storage/browse_cache`. Стримы защищены: `RATE_LIMIT_RPM`, `RATE_LIMIT_SSE_RPH`, `MAX_SSE_PER_IP` → честные 429 при фуде.
@@ -171,7 +218,7 @@ location / {
 
 Принять изменения можно, если: (1) `make up` поднимает веб до стрима ≤90 s, (2) `make health` зелёный, (3) при падении апстрима UI видит `error: upstream_ttfb_timeout` ≤20 s, (4) `MODE=embedded` не трогает сеть, (5) `bin/env-sync` идемпотентен и даёт корректный `NEXT_PUBLIC_NOMIS_API`, (6) метрики содержат `rid, chat_id, ms_ttfb, ms_total, chunks, chars, finish, upstream`.
 
-Возврат на доработку: отсутствие SSE событий > `NOMIS_MAX_TTFB_SECONDS`, рассинхрон `NEXT_PUBLIC_NOMIS_API`, форкающиеся процессы в systemd-режиме или ручные правки `.env`, которые ломают единый источник `/etc/nomis.env`.
+Возврат на доработку: отсутствие SSE событий > `NOMIS_UPSTREAM_TTFB_SECONDS`, рассинхрон `NEXT_PUBLIC_NOMIS_API`, форкающиеся процессы в systemd-режиме или ручные правки `.env`, которые ломают единый источник `/etc/nomis.env`.
 
 ## Быстрый запуск
 
@@ -362,7 +409,7 @@ curl -s 'http://127.0.0.1:8090/memory/search?q=Nomis&k=3' | jq .
 ### WSL: быстрые проверки
 
 - SSE молчит в браузере → проверь, что `NEXT_PUBLIC_NOMIS_API` указывает на Windows (`http://localhost:8081`), а не на WSL-loopback.
-- GGUF грузится медленно → увеличь `NOMIS_THREADS`, держи модель на SSD и, если нужно, подними `NOMIS_MAX_TTFB_SECONDS=60` для первого старта.
+- GGUF грузится медленно → увеличь `NOMIS_THREADS`, держи модель на SSD и, если нужно, подними `NOMIS_UPSTREAM_TTFB_SECONDS=60` для первого старта.
 - Порты заняты → `ss -ltnp | egrep ':3000|:8081|:8010'` и освободи конфликтующие процессы.
 
 Приятной работы с Nomis! Если расширяешь API, не забывай: `/chat` сразу почувствует изменения.

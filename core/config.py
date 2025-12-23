@@ -307,3 +307,33 @@ def validate_persona_struct(persona: dict[str, Any]) -> tuple[bool, str]:
         return False, "memory_hints section missing"
 
     return True, "ok"
+
+import logging
+from functools import lru_cache
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def load_model_routing(path: str | None = None) -> dict[str, Any]:
+    """Load YAML/JSON model routing config."""
+
+    routing_path = pathlib.Path(path or os.getenv("NOMIS_MODEL_ROUTING_PATH", "config/model_routing.yaml"))
+    if not routing_path.exists():
+        logger.warning("model routing file not found: %s", routing_path)
+        return {}
+
+    raw = routing_path.read_text(encoding="utf-8")
+    if yaml is not None:
+        try:
+            parsed = yaml.safe_load(raw) or {}
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception as exc:
+            logger.warning("failed to parse model routing YAML (%s): %s", routing_path, exc)
+
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except Exception as exc:
+        logger.warning("failed to parse model routing JSON (%s): %s", routing_path, exc)
+        return {}

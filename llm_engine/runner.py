@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import os
-from collections.abc import Iterable, Iterator
+import threading
+from collections.abc import AsyncIterator, Iterable, Iterator
 from dataclasses import dataclass
-from typing import Optional, Protocol
+from typing import Any, Optional, Protocol
 
 
 class LLMBackend(Protocol):
@@ -250,6 +252,50 @@ class _StubBackend:
         )
 
 
+def get_backend() -> LLMBackend:
+    """Expose the currently configured backend instance."""
+
+    return _resolve_backend()
+
+
+# --- async_generate helper (for Nomis backend integration) ---
+async def async_generate(
+    prompt: str,
+    *,
+    stream: bool = False,
+    **_: Any,
+) -> AsyncIterator[str] | str:
+    """Unified async gateway for Nomis backends."""
+
+    backend = get_backend()
+    loop = asyncio.get_running_loop()
+
+    if stream:
+        queue: asyncio.Queue[str | None] = asyncio.Queue()
+
+        def _worker() -> None:
+            try:
+                for chunk in backend.stream(prompt):
+                    loop.call_soon_threadsafe(queue.put_nowait, chunk)
+            except Exception as exc:  # pragma: no cover - surfaced to caller
+                loop.call_soon_threadsafe(queue.put_nowait, f"[async_generate error: {exc}]")
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, None)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+        async def iterator() -> AsyncIterator[str]:
+            while True:
+                chunk = await queue.get()
+                if chunk is None:
+                    break
+                yield chunk
+
+        return iterator()
+
+    return await loop.run_in_executor(None, lambda: backend.generate(prompt))
+
+
 __all__ = [
     "generate",
     "stream",
@@ -257,4 +303,6 @@ __all__ = [
     "LLMBackend",
     "current_backend_label",
     "current_backend_path",
+    "get_backend",
+    "async_generate",
 ]

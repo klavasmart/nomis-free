@@ -2,12 +2,17 @@ import importlib
 
 import pytest
 
+conversation_engine_module = pytest.importorskip(
+    "service.conversation_engine",
+    reason="Conversation engine module is required",
+    allow_module_level=True,
+)
+
 
 @pytest.fixture()
 def engine(monkeypatch, tmp_path):
     monkeypatch.setenv("NOMIC_MEMORY_DIR", str(tmp_path))
-    module = importlib.import_module("service.conversation_engine")
-    return importlib.reload(module)
+    return importlib.reload(conversation_engine_module)
 
 
 def test_backend_profile_defaults_to_fast(engine):

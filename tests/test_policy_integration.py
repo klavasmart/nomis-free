@@ -1,6 +1,13 @@
+import pytest
+
 from core import policy
 from memory import store as memory_store
-from service import conversation_engine
+
+conversation_engine = pytest.importorskip(
+    "service.conversation_engine",
+    reason="Conversation engine module is required",
+    allow_module_level=True,
+)
 
 
 

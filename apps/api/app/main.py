@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .core.config import settings
+from .core.cors import DEFAULT_CORS_ORIGINS, finalize_cors_origins
 from .core.db import init_db
 from .middlewares.observability import RequestLogMiddleware
 from .middlewares.rate_limit import RateLimitMiddleware
@@ -26,8 +27,15 @@ from .routers import (
     tools,
     metrics as metrics_router,
     retrieve,
+    nomis_house,
+    chat_stream,
 )
 from .routers.health_min import router as health_router
+
+
+def _cors_origins() -> list[str]:
+    origins = finalize_cors_origins(settings.cors_origins, allow_credentials=True, default=DEFAULT_CORS_ORIGINS)
+    return origins or list(DEFAULT_CORS_ORIGINS)
 
 def create_app(*, lifespan=None) -> FastAPI:
     try:
@@ -38,10 +46,9 @@ def create_app(*, lifespan=None) -> FastAPI:
 
     app = FastAPI(title="Nomis Web API", version="0.1.0", lifespan=lifespan)
 
-    origins = settings.cors_origins or ["http://localhost:3000"]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=origins,
+        allow_origins=_cors_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -64,7 +71,9 @@ def create_app(*, lifespan=None) -> FastAPI:
     app.include_router(metrics_router.router)
     app.include_router(health_router)
     app.include_router(retrieve.router)
+    app.include_router(chat_stream.router)
 
+    app.include_router(nomis_house.router)
     @app.exception_handler(ValueError)
     async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse:
         message = str(exc)

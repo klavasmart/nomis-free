@@ -7,10 +7,12 @@ import re
 import time
 from collections.abc import Iterator
 from typing import Any
+import copy
 
 from .deepecho import build_system_prompt, compose_messages
 from .model_adapter import ModelAdapter
 from .summarizer import top_sentences
+from core.response_config import ResponseRoutingConfig
 
 try:  # pragma: no cover - optional metrics
     from observability.metrics_exporter import OUTLINE_FALLBACKS
@@ -67,39 +69,48 @@ class ResponseScheduler:
         memory: MemoryLike,
         *,
         persona: dict[str, Any] | None = None,
+        routing_config: ResponseRoutingConfig | None = None,
     ) -> None:
         self.service_cfg = service_cfg or {}
         self.thresholds = thresholds or {}
         self.memory = memory
         self.persona = persona or {}
+        self.routing_config = routing_config
         llm_cfg = self.service_cfg or {}
         llm_url = llm_cfg.get("llm_url") or os.getenv("LLM_URL")
         model_name = llm_cfg.get("model_name") or os.getenv("NOMIS_MODEL")
         self.model = ModelAdapter(llm_url, model=model_name)
 
-        self.fast_max = int(self.thresholds.get("fast_path_max_chars", 64))
-        hw = self.thresholds.get("heavy_keywords") or [
-            "план",
-            "архитектур",
-            "архитектура",
-            "пайплайн",
-            "pipeline",
-            "rag",
-            "метрик",
-            "метрики",
-            "metrics",
-            "проект",
-        ]
+        if routing_config:
+            self.fast_max = int(routing_config.fast_path_max_chars)
+            hw = routing_config.heavy_keywords or []
+        else:
+            self.fast_max = int(self.thresholds.get("fast_path_max_chars", 64))
+            hw = self.thresholds.get("heavy_keywords") or [
+                "план",
+                "архитектур",
+                "архитектура",
+                "пайплайн",
+                "pipeline",
+                "rag",
+                "метрик",
+                "метрики",
+                "metrics",
+                "проект",
+            ]
         self.heavy_keywords = [str(x).lower() for x in hw]
         self.top_k = int(self.thresholds.get("search_top_k", 4))
         self.max_recent = int(self.thresholds.get("max_context_items", 4))
         self.rag_chars = int(self.thresholds.get("rag_context_chars", 2000))
         self.max_hit_chars = int(self.thresholds.get("max_hit_chars", 400))
-        self.detail_tokens = {
-            "brief": {"fast": 140, "heavy": 360},
-            "auto": {"fast": 180, "heavy": 768},
-            "deep": {"fast": 220, "heavy": 1150},
-        }
+        if routing_config:
+            self.detail_tokens = copy.deepcopy(routing_config.detail_tokens)
+        else:
+            self.detail_tokens = {
+                "brief": {"fast": 140, "heavy": 360},
+                "auto": {"fast": 180, "heavy": 768},
+                "deep": {"fast": 220, "heavy": 1150},
+            }
         self.detail_instructions = {
             "brief": "Отвечай кратко (2–3 предложения) и только по сути запроса.",
             "deep": (
@@ -166,12 +177,16 @@ class ResponseScheduler:
             return "auto"
         return raw
 
-    @staticmethod
-    def _forced_heavy_delay_ms() -> int:
-        try:
-            return max(0, int(os.getenv("NOMIS_FORCE_HEAVY_DELAY_MS", "0")))
-        except ValueError:
-            return 0
+        if routing_config:
+            self._forced_heavy_delay = max(0, int(routing_config.forced_heavy_delay_ms))
+        else:
+            self._forced_heavy_delay = self._coerce_positive_int(
+                os.getenv("NOMIS_FORCE_HEAVY_DELAY_MS"),
+                0,
+            )
+
+    def _forced_heavy_delay_ms(self) -> int:
+        return self._forced_heavy_delay
 
     @staticmethod
     def _chunk_for_stream(text: str, limit: int = 256) -> list[str]:

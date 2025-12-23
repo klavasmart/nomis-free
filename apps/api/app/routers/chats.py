@@ -62,18 +62,17 @@ def read_chat(chat_id: str) -> ChatDetail:
         if not chat_row:
             raise HTTPException(status_code=404, detail="Chat not found")
         chat_data = dict(chat_row)
-        chat_data = dict(chat)
         messages = conn.execute(
             "SELECT * FROM messages WHERE chat_id=? ORDER BY datetime(created_at) ASC",
             (chat_id,),
         ).fetchall()
     return ChatDetail(
-        id=chat["id"],
-        title=chat["title"],
-        archived=bool(chat["archived"]),
-        created_at=chat["created_at"],
-        updated_at=chat["updated_at"],
-        system_prompt=chat.get("system_prompt"),
+        id=chat_data["id"],
+        title=chat_data["title"],
+        archived=bool(chat_data["archived"]),
+        created_at=chat_data["created_at"],
+        updated_at=chat_data["updated_at"],
+        system_prompt=chat_data.get("system_prompt"),
         messages=[
             MessageRead(
                 id=m["id"],

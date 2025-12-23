@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import tarfile
+import uuid
 from collections import deque
 from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import asdict, dataclass, field, fields
@@ -25,6 +27,9 @@ from llm_engine import runner as llm_runner
 from memory import condense as memory_condense
 from memory import store as memory_store
 from memory import tasks as memory_tasks
+from memory import continuum_db
+from memory.continuum_v0_1 import append_event as append_continuum_event_v0_1, utc_ts
+from service.house import HouseAggregator
 from naura.integration import apply_naura_layer, evaluate_naura
 from naura.modes import (
     DEFAULT_SESSION_MODE,
@@ -67,6 +72,8 @@ BACKEND_PROFILE_DEEP = "deep"
 BACKEND_PROFILE_SAFE = "safe"
 DEFAULT_BACKEND_PROFILE = BACKEND_PROFILE_FAST
 _HARD_STOP_FLAGS = {"crisis", "overheat", "dissociation_risk", "escape_mode"}
+_CONTRACTS_STRICT = os.getenv("NOMIS_STRICT_CONTRACTS", "0") not in {"0", "false", "False", ""}
+_HOUSE_AGGREGATOR = HouseAggregator()
 
 
 def _normalize_channel(value: Any | None) -> str:
@@ -97,6 +104,122 @@ def _ensure_archetype_bias(meta: MutableMapping[str, Any]) -> dict[str, float]:
                 pass
     meta["archetype_bias"] = normalized
     return normalized
+
+
+def _continuum_v0_path() -> Path:
+    memory_store.configure_memory_root()
+    return memory_store.MEMORY_ROOT / "continuum_log.jsonl"
+
+
+def _emit_v0_event(event: str, session_id: str, corr_id: str, data: dict[str, Any], meta: dict[str, Any]) -> None:
+    payload = {
+        "ts": utc_ts(),
+        "event": event,
+        "session_id": session_id,
+        "corr_id": corr_id,
+        "data": data,
+        "meta": meta or {},
+    }
+    try:
+        append_continuum_event_v0_1(_continuum_v0_path(), payload)
+    except Exception:
+        logger.debug("Failed to append v0.1 continuum event", exc_info=True)
+
+
+def _resolve_phase(meta: Mapping[str, Any] | None) -> str:
+    if not meta:
+        return "Integration"
+    phase = meta.get("phase")
+    if isinstance(phase, str) and phase.strip():
+        return phase.strip()
+    ctx = meta.get("context") if isinstance(meta, Mapping) else None
+    if isinstance(ctx, Mapping):
+        value = ctx.get("phase")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return "Integration"
+
+
+def _normalize_citations(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    citations: list[dict[str, Any]] = []
+    for idx, item in enumerate(raw, start=1):
+        if isinstance(item, Mapping):
+            path_value = item.get("path") or item.get("filename") or "source"
+            citations.append(
+                {
+                    "idx": int(item.get("idx", idx)),
+                    "title": str(item.get("title") or Path(str(path_value)).name),
+                    "path": str(path_value),
+                    "snippet": str(item.get("snippet") or item.get("highlight") or ""),
+                    "chunk_id": item.get("chunk_id"),
+                    "score": item.get("score"),
+                }
+            )
+        else:
+            citations.append(
+                {
+                    "idx": idx,
+                    "title": "source",
+                    "path": "",
+                    "snippet": str(item),
+                }
+            )
+    return citations
+
+
+def _utc_now_iso() -> str:
+    return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+
+
+def _continuum_jsonl_path() -> Path:
+    memory_store.configure_memory_root()
+    return memory_store.MEMORY_ROOT / "continuum_log.jsonl"
+
+
+def _append_v0_1_safe(event_obj: dict[str, Any]) -> None:
+    try:
+        append_continuum_event_v0_1(_continuum_jsonl_path(), event_obj)
+    except Exception:
+        if _CONTRACTS_STRICT:
+            raise
+        logger.debug("continuum v0.1 append failed", exc_info=True)
+
+
+def _phase_from_meta(meta: Mapping[str, Any] | None) -> str:
+    if not meta:
+        return "Integration"
+    phase = meta.get("phase")
+    if isinstance(phase, str) and phase.strip():
+        return phase.strip()
+    ctx = meta.get("context") if isinstance(meta, Mapping) else None
+    if isinstance(ctx, Mapping):
+        value = ctx.get("phase")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return "Integration"
+
+
+def _to_v0_1_citations(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    citations: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        path_value = item.get("path") or item.get("filename") or "source"
+        citations.append(
+            {
+                "idx": int(item.get("idx", len(citations) + 1)),
+                "title": str(item.get("title") or Path(str(path_value)).name),
+                "path": str(path_value),
+                "snippet": str(item.get("snippet") or item.get("highlight") or ""),
+                "chunk_id": item.get("chunk_id"),
+                "score": item.get("score"),
+            }
+        )
+    return citations
 
 
 def select_backend_profile(
@@ -907,18 +1030,210 @@ class SessionState:
             state_snapshot=initial_state,
         )
 
-
-@dataclass
+@dataclass(init=False)
 class ConversationHandle:
     """Handle that ties a conversation id to its live SessionState."""
 
     conversation_id: str
     architect_id: str
-    session: SessionState
+    session: SessionState | None
     meta: dict[str, Any]
+    corr: str
+    chat_id: str
+
+    def __init__(
+        self,
+        conversation_id: str | None = None,
+        architect_id: str | None = None,
+        *,
+        session: SessionState | None = None,
+        meta: Mapping[str, Any] | None = None,
+        chat_id: str | None = None,
+        corr: str | None = None,
+    ) -> None:
+        resolved_id = conversation_id or chat_id or str(uuid.uuid4())
+        self.conversation_id = resolved_id
+        self.architect_id = architect_id or "Architect"
+        self.session = session
+        self.meta = dict(meta or {})
+        self.chat_id = chat_id or resolved_id
+        self.corr = corr or str(uuid.uuid4())
 
 
 _CONVERSATIONS: dict[str, ConversationHandle] = {}
+
+
+class _NervousBuffer:
+    """In-memory recorder for recent continuum events (test helper)."""
+
+    def __init__(self, capacity: int = 2048) -> None:
+        self._events: deque[dict[str, Any]] = deque(maxlen=capacity)
+
+    def push(self, event: dict[str, Any]) -> None:
+        self._events.append(dict(event))
+
+    def tail(self, limit: int) -> list[dict[str, Any]]:
+        if limit <= 0:
+            return []
+        items = list(self._events)
+        return items[-limit:]
+
+
+class _SimpleRAG:
+    """Lightweight RAG indexer for deterministic tests."""
+
+    def __init__(self) -> None:
+        self._docs: list[tuple[str, list[str]]] = []
+
+    def add_file_with_chunks(self, path: str, chunks: Iterable[str]) -> None:
+        normalized = [str(chunk) for chunk in chunks if str(chunk).strip()]
+        if normalized:
+            self._docs.append((path, normalized))
+
+    def retrieve(self, query: str | None, limit: int = 3) -> list[dict[str, Any]]:
+        normalized = (query or "").strip().lower()
+        if not normalized:
+            return []
+        scored: list[tuple[int, str, str]] = []
+        for path, chunks in self._docs:
+            for chunk in chunks:
+                text = chunk.lower()
+                if normalized not in text:
+                    continue
+                score = text.count(normalized)
+                scored.append((score, path, chunk))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        results: list[dict[str, Any]] = []
+        for idx, (score, path, chunk) in enumerate(scored[:limit], start=1):
+            results.append({
+                "idx": idx,
+                "path": path,
+                "highlight": chunk,
+                "score": score,
+            })
+        return results
+
+
+class ConversationEngine:
+    """Deterministic harness exposing streaming turns for tests and CLIs."""
+
+    def __init__(self, base_dir: str | Path | None = None) -> None:
+        root = Path(base_dir or Path.cwd())
+        root.mkdir(parents=True, exist_ok=True)
+        memory_root = root / "memory"
+        memory_root.mkdir(parents=True, exist_ok=True)
+        os.environ["NOMIC_MEMORY_DIR"] = str(memory_root)
+        memory_store.configure_memory_root(memory_root)
+        continuum_db.DB_PATH = memory_root / "continuum.db"
+        continuum_db.init_db(force=True)
+        self.base_dir = root
+        self.nervous = _NervousBuffer()
+        self.rag = _SimpleRAG()
+
+    def _record_event(
+        self,
+        event_name: str,
+        session_id: str,
+        corr_id: str,
+        *,
+        data: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "ts": utc_ts(),
+            "event": event_name,
+            "session_id": session_id,
+            "corr_id": corr_id,
+            "data": data or {},
+            "meta": meta or {"phase": "Integration"},
+        }
+        try:
+            continuum_db.append_event(payload)
+        except Exception:
+            logger.debug("continuum_db append failed", exc_info=True)
+        self.nervous.push(payload)
+        return payload
+
+    def _citations(self, rag_query: str | None) -> list[dict[str, Any]]:
+        if not rag_query:
+            return []
+        return self.rag.retrieve(rag_query, limit=3)
+
+    def _chunk_response(self, reply: str) -> Iterable[str]:
+        normalized = reply.strip()
+        if not normalized:
+            yield "..."
+            return
+        parts = normalized.split()
+        if not parts:
+            yield normalized
+            return
+        for part in parts:
+            yield part + " "
+
+    def _compose_reply(self, text: str, citations: list[dict[str, Any]]) -> str:
+        base = f"Принято: {text.strip() or '...'}"
+        if citations:
+            sources = ", ".join(citation["path"] for citation in citations)
+            base += f" | Источники: {sources}"
+        return base
+
+    def stream_turn(
+        self,
+        handle: ConversationHandle,
+        text: str,
+        *,
+        rag_query: str | None = None,
+    ) -> Iterable[dict[str, Any]]:
+        session_id = getattr(handle, "chat_id", None) or handle.conversation_id or str(uuid.uuid4())
+        corr_id = getattr(handle, "corr", None) or str(uuid.uuid4())
+        normalized_text = (text or "").strip() or "..."
+        yield {"event": "start", "data": {"chat_id": session_id, "corr_id": corr_id}}
+        self._record_event(
+            "senses.text.in",
+            session_id,
+            corr_id,
+            data={"text": normalized_text},
+            meta={"phase": "Integration"},
+        )
+        self._record_event(
+            "naura.snapshot",
+            session_id,
+            corr_id,
+            data={"mode": "observe", "depth": "G", "risk_flags": []},
+            meta={"phase": "Integration"},
+        )
+        citations = self._citations(rag_query)
+        reply = self._compose_reply(normalized_text, citations)
+        chunk_count = 0
+        for chunk in self._chunk_response(reply):
+            chunk_count += 1
+            yield {"event": "chunk", "data": {"corr_id": corr_id, "delta": chunk}}
+        self._record_event(
+            "dialogue.llm.out",
+            session_id,
+            corr_id,
+            data={
+                "text": reply,
+                "citations": citations,
+                "backend": "mock.llm",
+                "finish_reason": "stop",
+            },
+            meta={
+                "phase": "Integration",
+                "naura": {"mode": "observe", "depth": "G", "risk_flags": []},
+                "stream": {"ttfb_ms": 5, "chunks": chunk_count},
+            },
+        )
+        yield {
+            "event": "done",
+            "data": {
+                "corr_id": corr_id,
+                "text": reply,
+                "citations": citations,
+            },
+        }
 
 
 def get_conversation_handle(conversation_id: str) -> ConversationHandle:
@@ -1078,7 +1393,25 @@ def handle_message(
         handle.meta["naura_mode"] = current_naura_mode
     play_voice = bool(handle.meta.get("play_voice", True))
 
+    session_id = session.session_id
+    corr_id = handle.meta.get("corr_id")
+    if not isinstance(corr_id, str) or not corr_id.strip():
+        corr_id = f"turn_{uuid.uuid4().hex}"
+    handle.meta["corr_id"] = corr_id
+    phase = _phase_from_meta(handle.meta)
+
     stripped = text.strip()
+    if stripped:
+        _append_v0_1_safe(
+            {
+                "ts": _utc_now_iso(),
+                "event": "senses.text.in",
+                "session_id": session_id,
+                "corr_id": corr_id,
+                "data": {"text": stripped},
+                "meta": {"phase": phase},
+            }
+        )
     expected_intent = _load_expected_intent()
     actual_intent = _classify_architect_intent(stripped)
     intent_prediction = _log_intent_prediction(session, expected_intent, actual_intent)
@@ -1127,6 +1460,23 @@ def handle_message(
         _record_naura_turn(session, naura_payload)
     except Exception:  # pragma: no cover - diagnostics only
         logger.exception("Naura evaluation failed; continuing without Naura context")
+
+    naura_snapshot_for_log = _build_naura_snapshot(session, mode=current_naura_mode)
+    _append_v0_1_safe(
+        {
+            "ts": _utc_now_iso(),
+            "event": "naura.snapshot",
+            "session_id": session_id,
+            "corr_id": corr_id,
+            "data": {
+                "mode": naura_snapshot_for_log.get("mode", ""),
+                "depth": naura_snapshot_for_log.get("depth", ""),
+                "risk_flags": list(naura_snapshot_for_log.get("flags") or []),
+                "actions": [],
+            },
+            "meta": {"phase": phase},
+        }
+    )
 
     setattr(session.brain, "backend_profile_hint", backend_profile)
     setattr(session.brain, "backend_label_override", backend_label_hint)
@@ -1422,6 +1772,20 @@ def handle_message(
             user_text=stripped,
             reasons=anti_idol_decision.reasons,
         )
+        _append_v0_1_safe(
+            {
+                "ts": _utc_now_iso(),
+                "event": "policy.anti_idol",
+                "session_id": session_id,
+                "corr_id": corr_id,
+                "data": {
+                    "anti_idol_trigger": True,
+                    "anti_idol_reasons": list(anti_idol_decision.reasons),
+                    "tone_applied": True,
+                },
+                "meta": {"phase": phase, "policy": {"anti_idol_trigger": True}},
+            }
+        )
 
     route_block = bundle.get("route")
     if not isinstance(route_block, dict):
@@ -1571,6 +1935,31 @@ def handle_message(
         final_decision_block = naura_decision_block or naura_payload.get("decision")
         if final_decision_block:
             naura_block["decision"] = dict(final_decision_block)
+    citations_v0_1 = _to_v0_1_citations(extras.get("citations"))
+    backend_for_log = route_meta.get("backend") or extras.get("backend") or ""
+    _append_v0_1_safe(
+        {
+            "ts": _utc_now_iso(),
+            "event": "dialogue.llm.out",
+            "session_id": session_id,
+            "corr_id": corr_id,
+            "data": {
+                "text": final_text,
+                "citations": citations_v0_1,
+                "backend": str(backend_for_log),
+                "finish_reason": "stop",
+            },
+            "meta": {
+                "phase": phase,
+                "naura": {
+                    "mode": naura_snapshot.get("mode"),
+                    "depth": naura_snapshot.get("depth"),
+                    "risk_flags": list(naura_snapshot.get("flags") or []),
+                },
+                "policy": {"anti_idol_trigger": bool(anti_idol_decision.triggered)},
+            },
+        }
+    )
     _log_event(
         "Nomis",
         "dialogue",
@@ -1686,10 +2075,74 @@ def end_conversation(
     )
 
 
+def get_house_snapshot() -> dict[str, Any]:
+    return _HOUSE_AGGREGATOR.snapshot(tail_n=200, climate_n=50)
+
+
+# --- [Organica Integration Layer] ---
+from service.house import HouseAggregator
+from service import event_bus
+from memory.continuum_v0_1 import utc_ts
+from uuid import uuid4
+
+
+async def _publish_event(*, event: str, session_id: str, corr_id: str, data: dict, meta: dict) -> None:
+    await event_bus.publish(
+        {
+            "id": str(uuid4()),
+            "ts": utc_ts(),
+            "event": event,
+            "session_id": session_id,
+            "corr_id": corr_id,
+            "data": data,
+            "meta": meta,
+        }
+    )
+
+
+async def speak(chat_id: str, message_id: str, text: str, params: dict, meta: dict) -> str:
+    """Канонический разумный вход Nomis через Дом (HouseAggregator)."""
+    phase = "Integration"
+    house = HouseAggregator().snapshot()
+
+    await _publish_event(
+        event="house.snapshot",
+        session_id=chat_id,
+        corr_id=message_id,
+        data=house,
+        meta={"phase": phase},
+    )
+    await _publish_event(
+        event="dialogue.user.in",
+        session_id=chat_id,
+        corr_id=message_id,
+        data={"text": text},
+        meta={"phase": phase},
+    )
+
+    response = ""
+    try:
+        response = await llm_runner.async_generate(text, params=params)
+    except Exception as exc:
+        response = f"[error:{exc}]"
+
+    await _publish_event(
+        event="dialogue.llm.out",
+        session_id=chat_id,
+        corr_id=message_id,
+        data={"text": response},
+        meta={"phase": phase, "house": house},
+    )
+    return response
+
+
 __all__ = [
+    "ConversationEngine",
     "ConversationHandle",
     "start_conversation",
     "handle_message",
     "end_conversation",
     "get_conversation_handle",
+    "get_house_snapshot",
+    "speak",
 ]

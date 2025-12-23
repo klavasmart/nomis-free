@@ -1,19 +1,19 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-Core cognition lives in `core/` (brain, memory, nervous_system, evolution) with orchestrators in `llm_engine/runner.py`. Agent personas, presets, and histories sit in `agents/` and `memory/*.jsonl`, while shared abstractions live under `memory/`. Interfaces extend through `interfaces/` and `service/`, launchers reside in `boot/` plus the `run_*.sh` scripts, and telemetry rolls into `logs/`. Documentation is centralized in `docs/` and `OPERATIONS.md`; regression assets live in `tests/` and `legacy_tests/`.
+Runtime orchestration lives in `core/`, backed by `memory/` for vector abstractions and `llm_engine/` for backend adapters. Public entry points sit in `apps/api` (FastAPI) and `apps/web` (Next.js chat). Shared contracts and launch scripts reside in `service/`, `interfaces/`, `bin/`, and `boot/`. Architecture notes live under `docs/`, deterministic suites under `tests/`, historical cases under `legacy_tests/`, and long-lived data under `storage/` with operational logs in `logs/`.
 
 ## Build, Test, and Development Commands
-Use `./run_local.sh` for a full-stack loop on `http://127.0.0.1:8090`. `scripts/run_web.sh` hosts the bridge UI only, ideal when iterating on interface flows. `python3 run_nomis.py` opens the diagnostic REPL for step-by-step cognition inspection. Rebuild memory embeddings with `make memory-api && python3 core/memory.py --reindex`. Run `python3 -m pytest -q` and `ruff check .` before sending code for review.
+Run `sudo ./bin/env-sync` whenever secrets or `.env` updates occur so `/etc/nomis.env` mirrors the repo. `make up` launches llama.cpp (if configured), the API, and the web UI; `make down` tears everything down cleanly. Use `make logs` to tail `logs/llm.log`, `logs/api.log`, and `logs/web.log`. Before publishing, run `make health` to ping `/api/health/*` and `/v1/models`. For focused debugging, `python -m apps.api.main` isolates the API, and `npm run dev --prefix apps/web` runs the chat client.
 
 ## Coding Style & Naming Conventions
-Target Python 3.11 with four-space indentation, ≤100-character lines, and ASCII unless a file already mandates extended characters. Follow `snake_case` for modules and functions, `PascalCase` for classes, and `UPPER_SNAKE` for constants. Imports are auto-sorted per `pyproject.toml`. Keep comments high-level (why over how) and prefer descriptive names over in-line clarifications.
+Target Python 3.11 with 4-space indents and 100-character lines. Ruff enforces the `F/E/I/UP` rule set; run `ruff check .` or `make lint` before commits. Modules stay lowercase with underscores (`memory/store.py`), public classes use PascalCase, async entry points end with `_async`, and CLI helpers under `bin/` remain hyphenated (e.g., `llm-up`). Keep docstrings concise and imports explicit at the module boundary.
 
 ## Testing Guidelines
-Pytest auto-discovers `tests/test_*.py`; mirror every new behavior with deterministic fixtures and minimal mocks. Prefer focused runs like `python3 -m pytest tests/test_brain.py::test_reflective_cycle` while iterating, then finish with the quiet suite. Tag expensive scenarios with `@pytest.mark.contract`, `observability`, or `slow`, and keep the perception→integration→expression→reflection→memory→evolution loop covered. Add regression tests whenever cognition or memory schemas shift.
+PyTest is canonical: `python -m pytest tests -q` matches repo defaults (`--maxfail=1 --timeout=5`). Suites mirror architecture (`tests/core/test_scheduler.py`) and colocate doubles with their consumers. Add regression cases for blank memory snapshots, stalled SSE streams, and malformed Subject Adapter payloads. Prefer deterministic fixtures over live llama endpoints to avoid flaky CI.
 
 ## Commit & Pull Request Guidelines
-Format commits as `scope: imperative change` (example: `memory: tighten write lock`) and list each verification command you ran. Pull requests must cite linked issues or tasks, detail risks to memory integrity, HTTP contracts, and evolution stability, and mention manual steps or migrations. Attach CLI snapshots or screenshots if workflows change, and reference playbooks where relevant.
+Follow `<scope>: <imperative summary>` with prefixes such as `feat:` or `meta:` and keep subjects under ~60 characters. PRs must call out affected services, include test evidence (`pytest`, `make health`), describe rollout considerations, and link issues or chronicles for traceability. Attach UI screenshots for `apps/web` changes and document env or ops runbook updates alongside the patch.
 
-## Security & Operational Tips
-Never commit `.env`, raw `memory/` artifacts, or sensitive `logs/`. Only expose services externally when `NOMIS_HOST=0.0.0.0` is paired with safeguards from `OPERATIONS.md`. Route experiments through `core/evolution.py`, append mutations to `memory/lineage.jsonl`, and run `boot/health.py` before promoting changes beyond local.
+## Security & Configuration Tips
+Treat `/etc/nomis.env` as the source of truth—never version it. Keep upload limits, CORS, and rate caps in sync with `apps/api/app/config.py` when adjusting clients. Avoid logging secrets, rotate keys before sharing logs, and rerun `bin/env-sync` whenever credentials change.

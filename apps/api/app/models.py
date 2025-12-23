@@ -31,7 +31,7 @@ class Message(SQLModel, table=True):
     attachments: list[dict] | None = Field(default=None, sa_column=Column(JSON))
     tool_calls: list[dict] | None = Field(default=None, sa_column=Column(JSON))
     token_usage: dict | None = Field(default=None, sa_column=Column(JSON))
-    metadata: dict | None = Field(default=None, sa_column=Column(JSON))
+    metadata_json: dict | None = Field(default=None, sa_column=Column(JSON), alias="metadata")
     supersedes_id: UUID | None = Field(default=None, foreign_key="messages.id", index=True)
     superseded_by_id: UUID | None = Field(default=None, foreign_key="messages.id")
     request_id: str | None = Field(default=None, index=True, max_length=64)

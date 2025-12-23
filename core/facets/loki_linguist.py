@@ -65,8 +65,16 @@ class LokiLinguist:
         )
 
 
-def apply_anti_idol_tone(base_reply: str, user_text: str, reasons: list[str]) -> str:
+def apply_anti_idol_tone(
+    base_reply: str,
+    user_text: str | list[str] | None = None,
+    reasons: list[str] | None = None,
+) -> str:
     """Wrap replies with a gentle reminder against idolisation."""
+
+    if reasons is None and isinstance(user_text, list):
+        reasons = user_text
+        user_text = None
 
     normalized_reply = (base_reply or "").strip()
     if not normalized_reply:
