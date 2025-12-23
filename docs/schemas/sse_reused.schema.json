@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sse_reused.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request_id", "status", "meta"],
+  "properties": {
+    "type": { "const": "reused" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "status": { "const": "ok" },
+    "source_request_id": { "type": "string" },
+    "source_message_id": { "type": "string" },
+    "meta": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

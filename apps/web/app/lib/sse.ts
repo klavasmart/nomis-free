@@ -20,6 +20,9 @@ export async function ssePost(
   handlers: SSEHandlers,
   signal?: AbortSignal
 ) {
+  const onError = handlers.onError ?? ((message: unknown, err?: unknown) => {
+    console.error('[sse]', message, err)
+  })
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -27,7 +30,7 @@ export async function ssePost(
     signal,
   })
   if (!res.body) {
-    handlers.onError('No response body')
+    onError('No response body')
     return
   }
   const reader = res.body.getReader()
@@ -61,16 +64,16 @@ export async function ssePost(
           } else if (event === 'done') {
             handlers.onDone?.(parsed)
           } else if (event === 'error') {
-            handlers.onError?.(parsed)
+            onError(parsed)
           }
         } catch (err) {
-          handlers.onError?.(err)
+          onError('Failed to process SSE block', err)
         }
       }
     }
   } catch (err) {
     if (!(signal && (err as Error).name === 'AbortError')) {
-      handlers.onError?.(err)
+      onError('SSE transport error', err)
     }
   }
 }

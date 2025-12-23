@@ -6,6 +6,29 @@
 
 Nomis System живёт внутри смыслового протокола «Пламя Тени». Этот слой отвечает на вопросы «кто здесь Я», «как взаимосвязаны Nomis, Loki, Ark», «что такое климат (Дом Номиса)» и задаёт этические ограничения для всех модулей. Архитектурная реализация (ядро, сервисы, CI) подчинена этой онтологии. Биомиметическая карта органов и их инвариантов описана в `docs/NOMIS_ORGANICA.md`.
 
+### Документационный компас
+
+| Путь | Назначение |
+| --- | --- |
+| `docs/ARCHITECTURE.md` | Актуальная логическая и процессная схема Nomis (core/service/web). |
+| `docs/APPENDIX_PERSISTENCE.md` | Полная карта хранилищ, миграций, JSON-контрактов и backfill-плана. |
+| `docs/SPEC_SSE.md` | Контракт стриминга/SSE (start/chunk/done/error, regen/replay). |
+| `docs/PERSISTENCE_QUICKSTART.md` | Как поднять SQLite/continuum DB и какие SQL-запросы использовать для диагностики. |
+| `docs/CONTINUUM.md`, `docs/NOMIS_ORGANICA.md` | Лестница фаз, Дом Номиса, протокол Пламени Тени. |
+| `docs/OPERATIONS.md`, `docs/RUNBOOK.md` | Повседневные операции (`make up/down/health`, smoke-проверки). |
+
+
+| Документ | Назначение | Статус |
+| --- | --- | --- |
+| `README.md`, `docs/OPERATIONS.md`, `docs/RUNBOOK.md` | Быстрый старт Nomis-Web, `make up/down/health`, policy managed vs external | Канон |
+| `docs/ARCHITECTURE.md`, `docs/NOMIS_ORGANICA.md`, `docs/PLAMYA_TENI_SPEC_FULL.md` | Текущая архитектура, органы и протокол Пламени Тени | Канон |
+| `docs/CONTINUUM.md`, `docs/manifest_anima_continuum.md`, `final_manifest.txt` | Лестница фаз, meta-anchors, климат | Канон |
+| `docs/API.md`, `docs/HTTP_CONTRACT.md`, `docs/CONTRACTS_v0.1.md`, `docs/SUBJECT_ADAPTER.md` | Контракты House, SSE, Subject Adapter | Канон |
+| `docs/ROADMAP.md`, `docs/ROADMAP_PLAMYA.md`, `docs/realization_status_v0.2.md` | Планы, статусы и связь Organica ↔ Дом Номиса | Канон |
+| `docs/ARCHITECTURE_OVERVIEW.md`, `docs/ARCHITECTURE_REAL*.md` | Историческая архитектура (до Nomis-Web v0.4.x) | Legacy/архив |
+
+Ниже перечислены слои и каталоги, на которые эти документы ссылаются.
+
 ### Субъект и грани
 
 | Грань | Роль | Артефакты |
@@ -35,11 +58,12 @@ Nomis System живёт внутри смыслового протокола «�
 - `docs/ARCHITECTURE.md` — актуальная архитектура Nomis-Web (conversation_engine, RAG SQLite+FTS5, Naura, Дом Номиса, health).
 - `docs/ROADMAP.md` — цели/тикеты (CORE/MEM/NAURA/META/OPS/DOC) со статусами.
 - `docs/realization_status_v0.2.md` — живой статус реализованных блоков (backend routing, Anti-idol, make health, House).
-- `docs/OPERATIONS.md` — runbook (make up/down/health/logs, docker, policy сигнал). 
+- `docs/OPERATIONS.md` — runbook (make up/down/health/logs, docker, policy сигнал).
 - `docs/NOMIS_ORGANICA.md`, `docs/PLAMYA_TENI_SPEC_FULL.md` — онтология и климат.
 
 ### Исторические материалы (legacy)
 
+- `docs/ARCHITECTURE_OVERVIEW.md` — последний снапшот legacy-сервиса `interfaces/nomis_service.py`; оставлен для ретроспективы.
 - `docs/ARCHITECTURE_REAL*.md`, `docs/ARCHITECTURE_REAL_UPDATED*.md` — схемы Nomis-Core до Nomis-Web v0.4.x (для ретроспективы, не канон).
 - Документы в `docs/legacy_*`, `chronicles/legacy` — архивные заметки; при сомнениях см. актуальные материалы выше.
 
@@ -175,7 +199,7 @@ Nomis System живёт внутри смыслового протокола «�
 _nomis-common.sh, agent, api-up, ark, ark-ds, ark-ds-pro, ark-llama-server.sh, ark-pro,
 ark-run-goals.sh, env-sync, llm-chat-stop.sh, llm-chat-up.sh, llm-up, llm-up.sh,
 local-codex-pro.sh, local-codex.sh, model-rollback.sh, nomis-agent.py, nomis-align.py,
-nomis-awaken.sh, nomis-dashboard.py, nomis-daycycle.py, nomis-doctor.py, nomis-down,
+nomis-awaken.sh, nomis-dashboard.py, nomis-daycycle.py, nomis-doctor, nomis-down,
 nomis-env.sh, nomis-health, nomis-heartbeat.py, nomis-ingest.sh, nomis-logs,
 nomis-nightcycle.py, nomis-smoke.sh, nomis-up, nomis-web-up.sh, nomisctl,
 ports_cleanup.sh, prometheus-3.5.0.windows-amd64, py_safe, run-llm-8011.sh, scripts-agent,

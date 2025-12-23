@@ -1,0 +1,9 @@
+{
+  "type": "done",
+  "request_id": "req_123",
+  "status": "ok",
+  "message_id": "deadbeef",
+  "finish_reason": "stop",
+  "metrics": {"duration_ms": 1000, "chunks": 3},
+  "meta": {"schema_version": 1}
+}

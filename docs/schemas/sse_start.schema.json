@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sse_start.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request_id", "chat_id", "message_id", "meta"],
+  "properties": {
+    "type": { "const": "start" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "chat_id": { "type": "string", "minLength": 1 },
+    "message_id": { "type": "string", "minLength": 1 },
+    "parent_id": { "type": ["string", "null"], "minLength": 0 },
+    "supersedes_id": { "type": ["string", "null"], "minLength": 0 },
+    "regen_of": { "type": ["string", "null"], "minLength": 0 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "status": { "type": "string" },
+    "meta": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 },
+        "model": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

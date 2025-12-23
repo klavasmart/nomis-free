@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "request_id": "req_123",
+  "status": "error",
+  "code": "UPSTREAM_5XX",
+  "message": "backend failed",
+  "retryable": true
+}

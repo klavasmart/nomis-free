@@ -1,0 +1,11 @@
+{
+  "type": "start",
+  "request_id": "req_123",
+  "chat_id": "c0ffee",
+  "message_id": "deadbeef",
+  "parent_id": "f00d",
+  "meta": {
+    "schema_version": 1,
+    "model": {"model_id": "nomis", "backend": "llama_cpp"}
+  }
+}

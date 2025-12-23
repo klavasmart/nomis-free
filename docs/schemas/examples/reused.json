@@ -1,0 +1,8 @@
+{
+  "type": "reused",
+  "request_id": "req_123",
+  "status": "ok",
+  "source_request_id": "req_001",
+  "source_message_id": "deadbeef",
+  "meta": {"schema_version": 1}
+}

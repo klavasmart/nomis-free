@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sse_chunk.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request_id", "delta", "meta"],
+  "properties": {
+    "type": { "const": "chunk" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "delta": { "type": "string" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "meta": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

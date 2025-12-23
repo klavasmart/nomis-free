@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sse_done.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request_id", "status", "message_id", "finish_reason", "meta"],
+  "properties": {
+    "type": { "const": "done" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "status": { "const": "ok" },
+    "message_id": { "type": "string", "minLength": 1 },
+    "finish_reason": { "type": "string", "enum": ["stop", "reused", "cancelled"] },
+    "content": { "type": "string" },
+    "chat_id": { "type": "string", "minLength": 1 },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "meta": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

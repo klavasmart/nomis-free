@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
+import uuid
 from datetime import datetime
 from typing import AsyncIterator
 from uuid import uuid4
@@ -11,10 +14,17 @@ from fastapi import APIRouter, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
 from ..core.db import get_connection
+from ..db.session import get_session
+from ..db.repos.continuum_repo import safe_add_dialogue_event
 from ..schemas import MessageCreate, MessageEdit, MessageRead, RegenRequest
-from ..services import llm, messages as message_svc
+from ..services import messages as message_svc
+from service import conversation_engine
+from service import event_bus, llm
+from memory.continuum_v0_1 import utc_ts
 
 router = APIRouter(prefix="/api/chats/{chat_id}/messages", tags=["messages"])
+
+logger = logging.getLogger(__name__)
 
 
 def _json_or(raw: str | None, fallback):
@@ -27,6 +37,40 @@ def _json_or(raw: str | None, fallback):
 
 
 TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _persist_assistant_message(message_id: str, content: str, metadata: dict | None = None) -> None:
+    stored = (content or "").strip()
+    metadata_blob = json.dumps(metadata, ensure_ascii=False) if metadata else None
+    with get_connection() as conn:
+        conn.execute(
+            """
+            UPDATE messages
+            SET status='ok', content=?, metadata=?, created_at=?
+            WHERE id=?
+            """,
+            (
+                stored,
+                metadata_blob,
+                datetime.utcnow().isoformat(),
+                message_id,
+            ),
+        )
+        conn.commit()
+
+
+async def _publish_event(*, event: str, session_id: str, corr_id: str, data: dict, meta: dict) -> None:
+    await event_bus.publish(
+        {
+            "id": str(uuid4()),
+            "ts": utc_ts(),
+            "event": event,
+            "session_id": session_id,
+            "corr_id": corr_id,
+            "data": data,
+            "meta": meta,
+        }
+    )
 
 
 def _truthy(value) -> bool:
@@ -106,15 +150,23 @@ def _replay_message(row) -> AsyncIterator[bytes]:
     message = _row_to_message(row)
     payload = {
         'message_id': str(message.id),
-        'request_id': message.request_id,
-        'status': message.status,
+        'request_id': message.request_id or f"reused_{message.id}",
+        'status': message.status or 'ok',
         'finish_reason': 'reused',
+        'chat_id': row.get('chat_id'),
     }
     text = message.content or ""
     async def iterator() -> AsyncIterator[bytes]:
         yield llm.sse_event('start', payload)
         if text:
-            yield llm.sse_event('chunk', {'delta': text})
+            yield llm.sse_event(
+                'chunk',
+                {
+                    'request_id': payload['request_id'],
+                    'seq': 0,
+                    'delta': text,
+                },
+            )
         yield llm.sse_event('reused', payload)
         yield llm.sse_event('done', payload)
 
@@ -142,6 +194,80 @@ def _existing_response(row: dict, sync: bool):
     return EventSourceResponse(_replay_message(data), media_type="text/event-stream")
 
 
+async def _llm_event_stream(
+    *,
+    prompt: str,
+    chat_id: str,
+    assistant_id: str,
+    request_id: str,
+    phase: str,
+    meta: dict,
+    params: dict,
+) -> AsyncIterator[bytes]:
+    queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+    start_payload = {
+        "message_id": assistant_id,
+        "chat_id": chat_id,
+        "request_id": request_id,
+        "status": "ok",
+    }
+    done_payload = {
+        "message_id": assistant_id,
+        "finish_reason": "stop",
+        "request_id": request_id,
+        "status": "ok",
+        "chat_id": chat_id,
+    }
+
+    async def produce() -> None:
+        try:
+            await queue.put(llm.sse_event('start', start_payload))
+            assistant_text = await conversation_engine.speak(
+                chat_id,
+                assistant_id,
+                prompt,
+                params,
+                meta,
+            )
+            _persist_assistant_message(assistant_id, assistant_text)
+            if assistant_text:
+                await queue.put(llm.sse_event('chunk', {'delta': assistant_text}))
+            await queue.put(llm.sse_event('done', done_payload))
+        except Exception as exc:  # pragma: no cover - surfaced to client
+            await queue.put(
+                llm.sse_event(
+                    'error',
+                    llm._error_payload(  # type: ignore[attr-defined]
+                        request_id=request_id,
+                        code='STREAM_ERROR',
+                        message=str(exc),
+                    ),
+                )
+            )
+        finally:
+            await queue.put(None)
+
+    async def heartbeat() -> None:
+        try:
+            while True:
+                await asyncio.sleep(10)
+                await queue.put(b"event: ping\ndata: {\"status\": \"ok\"}\n\n")
+        except asyncio.CancelledError:  # pragma: no cover
+            pass
+
+    producer = asyncio.create_task(produce())
+    pinger = asyncio.create_task(heartbeat())
+    try:
+        while True:
+            payload = await queue.get()
+            if payload is None:
+                break
+            yield payload
+    finally:
+        producer.cancel()
+        pinger.cancel()
+
+
 @router.get("", response_model=list[MessageRead])
 def list_messages(chat_id: str) -> list[MessageRead]:
     with get_connection() as conn:
@@ -166,6 +292,21 @@ async def create_message(
     force_sync = _truthy(sync) or request.headers.get('x-force-sync', '') == '1'
     accept_header = (request.headers.get('accept') or '').lower()
     wants_stream = ('text/event-stream' in accept_header) and not force_sync
+    phase = "Integration"
+    await _publish_event(
+        event="senses.text.in",
+        session_id=str(chat_id),
+        corr_id=str(message_request_id),
+        data={"text": payload.content},
+        meta={"phase": phase},
+    )
+    await _publish_event(
+        event="naura.snapshot",
+        session_id=str(chat_id),
+        corr_id=str(message_request_id),
+        data={"mode": "fast", "depth": "G", "risk_flags": [], "actions": []},
+        meta={"phase": phase},
+    )
     with get_connection() as conn:
         _ensure_chat(conn, chat_id)
         existing = _message_by_request(conn, chat_id, message_request_id)
@@ -203,6 +344,23 @@ async def create_message(
         )
         conn.commit()
 
+    try:
+        with get_session() as session:
+            safe_add_dialogue_event(
+                session,
+                conversation_id=str(chat_id),
+                speaker="human",
+                content=payload.content,
+                meta={
+                    "message_id": user_id,
+                    "request_id": message_request_id,
+                    "source": {"router": "messages", "stream": wants_stream},
+                    "attachments": attachments,
+                },
+            )
+    except Exception:  # pragma: no cover - best-effort logging
+        logger.exception("continuum: failed to write dialogue_event for user")
+
     meta = {
         'chat_id': chat_id,
         'assistant_id': assistant_id,
@@ -213,10 +371,60 @@ async def create_message(
     }
 
     if not wants_stream:
-        await llm.generate_sync(chat_id, assistant_id, payload.content, params, meta)
-        return _message_payload(assistant_id)
-
-    return _eventstream(meta, payload.content, params)
+        assistant_text = await conversation_engine.speak(
+            chat_id, assistant_id, payload.content, params, meta
+        )
+        _persist_assistant_message(assistant_id, assistant_text)
+        try:
+            with get_session() as session:
+                safe_add_dialogue_event(
+                    session,
+                    conversation_id=str(chat_id),
+                    speaker="assistant",
+                    content=assistant_text,
+                    meta={
+                        "message_id": assistant_id,
+                        "request_id": message_request_id,
+                        "model": meta.get('_model_meta'),
+                        "source": {"service": "conversation_engine", "stream": False},
+                    },
+                )
+        except Exception:  # pragma: no cover - best-effort logging
+            logger.exception("continuum: failed to write dialogue_event for assistant (sync)")
+        result = {"content": assistant_text}
+        await _publish_event(
+            event="policy.anti_idol",
+            session_id=str(chat_id),
+            corr_id=str(message_request_id),
+            data={"anti_idol_trigger": False, "anti_idol_reasons": []},
+            meta={"phase": phase, "policy": {"anti_idol_trigger": False}},
+        )
+        await _publish_event(
+            event="dialogue.llm.out",
+            session_id=str(chat_id),
+            corr_id=str(message_request_id),
+            data={
+                "text": assistant_text,
+                "citations": [],
+                "backend": "http",
+                "finish_reason": "stop",
+            },
+            meta={"phase": phase},
+        )
+        return result
+    else:
+        return EventSourceResponse(
+            _llm_event_stream(
+                prompt=payload.content,
+                chat_id=chat_id,
+                assistant_id=assistant_id,
+                request_id=message_request_id,
+                phase=phase,
+                meta=meta,
+                params=params,
+            ),
+            media_type="text/event-stream",
+        )
 
 
 @router.post("/{assistant_id}/regen")
@@ -266,10 +474,24 @@ async def regen_message(
     }
 
     if not wants_stream:
-        await llm.generate_sync(chat_id, new_id, user_row["content"], params_base, meta)
-        return _message_payload(new_id)
-
-    return _eventstream(meta, user_row["content"], params_base)
+        response = await conversation_engine.speak(
+            chat_id, new_id, user_row["content"], params_base, meta
+        )
+        _persist_assistant_message(new_id, response)
+        return {"content": response}
+    else:
+        return EventSourceResponse(
+            _llm_event_stream(
+                prompt=user_row["content"],
+                chat_id=chat_id,
+                assistant_id=new_id,
+                request_id=regen_ctx['request_id'],
+                phase="Integration",
+                meta=meta,
+                params=params_base,
+            ),
+            media_type="text/event-stream",
+        )
 
 
 @router.patch("/{message_id}", response_model=MessageRead)

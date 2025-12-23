@@ -1,0 +1,6 @@
+{
+  "type": "cancelled",
+  "request_id": "req_123",
+  "status": "cancelled",
+  "meta": {"schema_version": 1}
+}

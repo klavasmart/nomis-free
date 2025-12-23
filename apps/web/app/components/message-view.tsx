@@ -1,13 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { useChatStore } from '../lib/store'
+import { normalizeMessageList } from '../lib/messages'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { API_BASE, Citation } from '../lib/api'
 import clsx from 'clsx'
-import { useEffect, useRef } from 'react'
 
 function MarkdownBubble({ content }: { content: string }) {
   return (
@@ -18,7 +18,6 @@ function MarkdownBubble({ content }: { content: string }) {
       components={{
         code(props) {
           const { children, className } = props
-          const match = /language-(\w+)/.exec(className || '')
           const text = String(children).trim()
           return (
             <div className="relative group">
@@ -123,7 +122,10 @@ const STATUS_STYLES: Record<string, string> = {
 
 export function MessageView() {
   const { activeChat, messages, streaming, regenMessage } = useChatStore()
-  const current = useMemo(() => (activeChat ? messages[activeChat] ?? [] : []), [activeChat, messages])
+  const current = useMemo(() => {
+    if (!activeChat) return []
+    return normalizeMessageList(messages[activeChat], 'message-view')
+  }, [activeChat, messages])
   const liveText = streaming && streaming.chatId === activeChat ? streaming.text : ''
   const wrapperRef = useRef<HTMLDivElement | null>(null)
 
@@ -152,44 +154,44 @@ export function MessageView() {
           const isSuperseded = msg.status === 'superseded'
           return (
             <div key={msg.id} className="space-y-2">
-            <div className="text-xs uppercase tracking-wider text-slate-500">{msg.role}</div>
-            <div
-              className={clsx(
-                'rounded-2xl p-4 shadow-lg border transition-opacity',
-                msg.role === 'user'
-                  ? 'bg-emerald-950/40 border-emerald-800'
-                  : 'bg-slate-900/70 border-slate-800',
-                isSuperseded && 'opacity-60'
-              )}
-            >
-              {isAssistant && msg.metadata?.citations?.length ? (
-                <CitationsStrip citations={msg.metadata.citations} />
-              ) : null}
-              <MarkdownBubble content={msg.content} />
-              {msg.attachments?.length ? (
-                <div className="mt-3 space-y-2">
-                  {msg.attachments.map((att) => (
-                    <AttachmentPreview key={att.id} attachment={att} />
-                  ))}
-                </div>
-              ) : null}
-              {isAssistant && (
-                <div className="flex items-center justify-between mt-3 text-xs text-slate-500">
-                  <span className={clsx('uppercase tracking-wider', statusTone)}>{msg.status}</span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => activeChat && regenMessage(activeChat, msg.id)}
-                      className="px-3 py-1 rounded-full border border-emerald-700 text-emerald-300 hover:bg-emerald-700/10 disabled:opacity-40"
-                      disabled={!activeChat}
-                    >
-                      Regen
-                    </button>
+              <div className="text-xs uppercase tracking-wider text-slate-500">{msg.role}</div>
+              <div
+                className={clsx(
+                  'rounded-2xl p-4 shadow-lg border transition-opacity',
+                  msg.role === 'user'
+                    ? 'bg-emerald-950/40 border-emerald-800'
+                    : 'bg-slate-900/70 border-slate-800',
+                  isSuperseded && 'opacity-60'
+                )}
+              >
+                {isAssistant && msg.metadata?.citations?.length ? (
+                  <CitationsStrip citations={msg.metadata.citations} />
+                ) : null}
+                <MarkdownBubble content={msg.content} />
+                {msg.attachments?.length ? (
+                  <div className="mt-3 space-y-2">
+                    {msg.attachments.map((att) => (
+                      <AttachmentPreview key={att.id} attachment={att} />
+                    ))}
                   </div>
-                </div>
-              )}
+                ) : null}
+                {isAssistant && (
+                  <div className="flex items-center justify-between mt-3 text-xs text-slate-500">
+                    <span className={clsx('uppercase tracking-wider', statusTone)}>{msg.status}</span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => activeChat && regenMessage(activeChat, msg.id)}
+                        className="px-3 py-1 rounded-full border border-emerald-700 text-emerald-300 hover:bg-emerald-700/10 disabled:opacity-40"
+                        disabled={!activeChat}
+                      >
+                        Regen
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
           )
         })
       )}

@@ -17,6 +17,7 @@ import {
   SearchHit,
   FileChunk,
 } from './api'
+import { normalizeMessageList } from './messages'
 import { ssePost } from './sse'
 
 interface ChatState {
@@ -117,7 +118,7 @@ export const useChatStore = create<ChatState>((set, get) => {
   messages: {},
   models: [],
   session: {
-    modelId: 'nomis-stub',
+    modelId: '',
     temperature: 0.7,
     topP: 0.9,
     maxTokens: 512,
@@ -155,7 +156,8 @@ export const useChatStore = create<ChatState>((set, get) => {
   },
   async loadMessages(chatId: string) {
     const data = await fetchMessages(chatId)
-    set((state) => ({ messages: { ...state.messages, [chatId]: data } }))
+    const normalized = normalizeMessageList(data, 'chat-store')
+    set((state) => ({ messages: { ...state.messages, [chatId]: normalized } }))
   },
   async sendMessage(chatId: string, content: string, attachments?: Attachment[]) {
     const { session } = get()
@@ -193,10 +195,14 @@ export const useChatStore = create<ChatState>((set, get) => {
     try {
       const data = await fetchModels()
       if (data.length) {
-        set((state) => ({
-          models: data,
-          session: { ...state.session, modelId: state.session.modelId || data[0].id },
-        }))
+        set((state) => {
+          const current = state.session.modelId
+          const next = data.find((m) => m.id === current)?.id || data[0].id
+          return {
+            models: data,
+            session: { ...state.session, modelId: next },
+          }
+        })
       }
     } catch (err) {
       console.warn('models load failed', err)

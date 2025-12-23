@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sse_event.schema.json",
+  "oneOf": [
+    { "$ref": "sse_start.schema.json" },
+    { "$ref": "sse_chunk.schema.json" },
+    { "$ref": "sse_done.schema.json" },
+    { "$ref": "sse_error.schema.json" },
+    { "$ref": "sse_reused.schema.json" },
+    { "$ref": "sse_cancelled.schema.json" }
+  ]
+}
