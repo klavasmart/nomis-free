@@ -24,7 +24,7 @@ if "app = FastAPI()" not in s:
 
 # 3) Заводим core_router и memory_router рядом со health_router
 def ensure_router(name: str) -> str:
-    nonlocal s
+    global s
     if re.search(rf"^\s*{name}\s*=\s*APIRouter\(\)", s, flags=re.M):
         return s
     # после первого health_router=APIRouter() либо сразу после импортов
