@@ -29,7 +29,14 @@ WEB_HOST="${WEB_HOST:-127.0.0.1}"
 WEB_PORT="${WEB_PORT:-3000}"
 PID_FILE="${LOGS_DIR}/web.pid"
 LOG_FILE="${LOGS_DIR}/web.log"
-PUBLIC_API="http://${API_HOST}:${API_PORT}"
+DEFAULT_PUBLIC_API="http://127.0.0.1:${API_PORT}"
+if [[ -n "${NEXT_PUBLIC_NOMIS_API:-}" ]]; then
+  PUBLIC_API="${NEXT_PUBLIC_NOMIS_API}"
+elif [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+  PUBLIC_API="http://wsl.localhost:${API_PORT}"
+else
+  PUBLIC_API=${DEFAULT_PUBLIC_API}
+fi
 WEB_URL="http://${WEB_HOST}:${WEB_PORT}"
 
 install_node_modules() {
@@ -65,8 +72,12 @@ start_web() {
 install_node_modules
 start_web
 
-if nomis::wait_for_http "${WEB_URL}" 90; then
-  nomis::log "Web dev server ready at ${WEB_URL}"
+if [[ "${NOMIS_WEB_SKIP_WAIT:-0}" == "1" ]]; then
+  nomis::log "Skipping web readiness check (NOMIS_WEB_SKIP_WAIT=1)"
 else
-  nomis::warn "Web dev server did not respond within 90s. Check ${LOG_FILE}."
+  if nomis::wait_for_http "${WEB_URL}" 90; then
+    nomis::log "Web dev server ready at ${WEB_URL}"
+  else
+    nomis::warn "Web dev server did not respond within 90s. Check ${LOG_FILE}."
+  fi
 fi

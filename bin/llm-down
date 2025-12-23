@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+PID_FILE=".run/llm.pid"
+if [[ -f "${PID_FILE}" ]]; then
+  PID=$(cat "${PID_FILE}")
+  if kill -0 "${PID}" >/dev/null 2>&1; then
+    echo "[llm-down] Stopping LLM (pid ${PID})"
+    kill "${PID}" >/dev/null 2>&1 || true
+    wait "${PID}" 2>/dev/null || true
+  else
+    echo "[llm-down] LLM pid ${PID} already stopped"
+  fi
+  rm -f "${PID_FILE}"
+else
+  echo "[llm-down] No running LLM process found."
+fi

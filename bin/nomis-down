@@ -2,26 +2,125 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-NOMIS_SCRIPT_NAME="nomis-down"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=bin/_nomis-common.sh
-source "${SCRIPT_DIR}/_nomis-common.sh"
-nomis::load_env
+ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CANONICAL_ROOT="/root/nomis_project"
+RUN_DIR="${ROOT}/.run"
+ADOPT_FLAG="${NOMIS_ADOPT_EXTERNAL:-0}"
+PORT_FAILURE=0
+ENV_FILE="${NOMIS_ENV_FILE:-/etc/nomis.env}"
 
-SERVICES=(
-  "web|${LOGS_DIR}/web.pid|npm run dev"
-  "api|${LOGS_DIR}/api.pid|uvicorn app.main:app"
-  "llm|${LOGS_DIR}/llm.pid|llama_cpp.server"
-)
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "${ENV_FILE}"
+  set +a
+fi
 
-for entry in "${SERVICES[@]}"; do
-  IFS='|' read -r name pid_file pattern <<<"${entry}"
-  nomis::stop_pid_file "${name}" "${pid_file}" || true
-  if [[ -n "${pattern}" ]]; then
-    pkill -f "${pattern}" >/dev/null 2>&1 || true
+source "${ROOT}/bin/lib/proc.sh"
+
+log() { printf '[nomis-down] %s\n' "$*"; }
+warn() { >&2 printf '[nomis-down] WARN %s\n' "$*"; }
+
+DEFAULT_LLM_PORT=8010
+LLM_PORT_CFG="${LLM_PORT:-${NOMIS_LLM_PORT:-${DEFAULT_LLM_PORT}}}"
+LLM_REGEX="llama_cpp\\.server.*--port[ =]?${LLM_PORT_CFG}"
+API_REGEX='uvicorn.*app\.main:app'
+WEB_REGEX='next|next-server'
+
+ensure_canonical_root() {
+  if [[ "${ROOT}" != "${CANONICAL_ROOT}" ]]; then
+    warn "Expected repo at ${CANONICAL_ROOT}, found ${ROOT}."
+    exit 1
   fi
-  IFS=$'\n\t'
-done
+  if [[ "${ROOT}" == /mnt/* ]]; then
+    warn "Stopping services from /mnt paths is unsupported."
+    exit 1
+  fi
+  if [[ -n "${NOMIS_DIR:-}" && "${NOMIS_DIR}" == /mnt/* ]]; then
+    warn "NOMIS_DIR points to ${NOMIS_DIR}. Move the repo to ${CANONICAL_ROOT}."
+    exit 1
+  fi
+}
 
-rm -f "${LOGS_DIR}"/*.pid 2>/dev/null || true
-nomis::log "Nomis stack is down."
+clear_stale_pid() {
+  local name="$1" pid
+  pid=$(proc::read_pid "${name}" || true)
+  if [[ -n "${pid}" && ! $(proc::alive "${pid}") ]]; then
+    proc::clear_pid "${name}"
+  fi
+}
+
+kill_pidfile() {
+  local name="$1" pid
+  pid=$(proc::read_pid "${name}" || true)
+  if [[ -z "${pid}" ]]; then
+    return
+  fi
+  if proc::alive "${pid}"; then
+    log "Stopping ${name} (pid ${pid})"
+    proc::kill_grace "${pid}" 15 || true
+  fi
+  proc::clear_pid "${name}"
+}
+
+maybe_kill_external() {
+  local name="$1" port="$2" regex="$3" allow_external="$4"
+  local pids cmd killed=0
+  pids=$(proc::port_pids "${port}")
+  if [[ -z "${pids}" ]]; then
+    return 0
+  fi
+  local adopt_flag="${ADOPT_FLAG}"
+  if [[ "${allow_external}" == "1" ]]; then
+    adopt_flag=1
+  fi
+  if [[ "${adopt_flag}" != "1" ]]; then
+    log "${name} port ${port} busy by pids ${pids}; set NOMIS_ADOPT_EXTERNAL=1 to force stop."
+    PORT_FAILURE=1
+    return 0
+  fi
+  for pid in ${pids}; do
+    [[ -z "${pid}" ]] && continue
+    cmd=$(proc::cmdline "${pid}")
+    if [[ -n "${cmd}" && "${cmd}" =~ ${regex} ]]; then
+      log "Killing external ${name} pid ${pid} (port ${port})"
+      proc::kill_grace "${pid}" 10 || true
+      killed=1
+    fi
+  done
+  if [[ "${killed}" == "0" ]]; then
+    warn "No matching ${name} processes found on port ${port}"
+  fi
+  return 0
+}
+
+stop_service() {
+  local name="$1" port="$2" regex="$3" allow_external="$4"
+  clear_stale_pid "${name}"
+  kill_pidfile "${name}"
+  maybe_kill_external "${name}" "${port}" "${regex}" "${allow_external}" || true
+  local remaining
+  remaining=$(proc::port_pids "${port}")
+  if [[ -n "${remaining}" ]]; then
+    warn "${name} port ${port} still in use by pids ${remaining}"
+    PORT_FAILURE=1
+  else
+    log "${name} port ${port} free"
+  fi
+}
+
+main() {
+  ensure_canonical_root
+  mkdir -p "${RUN_DIR}"
+  stop_service "web" 3000 "${WEB_REGEX}" 0
+  stop_service "api" 8081 "${API_REGEX}" 0
+  stop_service "llm" "${LLM_PORT_CFG}" "${LLM_REGEX}" 1
+  kill_pidfile memory || true
+  log "Stack stopped (NOMIS_ADOPT_EXTERNAL=${ADOPT_FLAG})"
+  if [[ "${ADOPT_FLAG}" == "1" && ${PORT_FAILURE} -ne 0 ]]; then
+    exit 1
+  fi
+}
+
+main "$@"

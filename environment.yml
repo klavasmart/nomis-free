@@ -12,4 +12,4 @@ dependencies:
   - threadpoolctl
   - scikit-learn=1.4.2
   - scipy=1.11.4
-prefix: /root/miniconda3/envs/dml-env
+# Local environments should be created via `./bin/env-sync` (.venv).

@@ -37,3 +37,18 @@ check_endpoint upstream "/api/health/upstream" 1
 if [[ "${ok}" != true ]]; then
   exit 1
 fi
+
+echo "[nomis-health] Checking API..."
+curl -s http://127.0.0.1:8081/api/health/live | grep -q '"ok":true' || {
+  echo "[nomis-health] ❌ API health check failed."
+  exit 1
+}
+echo "[nomis-health] ✅ API alive."
+
+echo "[nomis-health] Running House self-test..."
+.venv/bin/python scripts/house_selftest.py || {
+  echo "[nomis-health] ❌ House self-test failed."
+  exit 1
+}
+
+echo "[nomis-health] ✅ House Ready."

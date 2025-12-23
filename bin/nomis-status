@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CANONICAL_ROOT="/root/nomis_project"
+RUN_DIR="${ROOT}/.run"
+ADOPT_FLAG="${NOMIS_ADOPT_EXTERNAL:-0}"
+
+source "${ROOT}/bin/lib/proc.sh"
+
+DEFAULT_LLM_PORT=8000
+LLM_PORT_CFG="${LLM_PORT:-${NOMIS_LLM_PORT:-${DEFAULT_LLM_PORT}}}"
+LLM_REGEX="llama_cpp\\.server.*--port[ =]?${LLM_PORT_CFG}"
+LLM_HEALTH_URL="${LLM_HEALTH_URL:-http://127.0.0.1:${LLM_PORT_CFG}/v1/models}"
+API_REGEX='uvicorn.*app\.main:app'
+WEB_REGEX='next|next-server'
+
+log() { printf '[nomis-status] %s\n' "$*"; }
+
+die() {
+  >&2 log "$*"
+  exit 1
+}
+
+ensure_canonical_root() {
+  if [[ "${ROOT}" != "${CANONICAL_ROOT}" ]]; then
+    die "Expected repo at ${CANONICAL_ROOT}, found ${ROOT}."
+  fi
+  if [[ "${ROOT}" == /mnt/* ]]; then
+    die "Runtime must live in /root, not /mnt."
+  fi
+  if [[ -n "${NOMIS_DIR:-}" && "${NOMIS_DIR}" == /mnt/* ]]; then
+    die "NOMIS_DIR points to ${NOMIS_DIR}. Move the repo to ${CANONICAL_ROOT}."
+  fi
+}
+
+health_code() {
+  local url="$1" allow_redirect="$2"
+  local code
+  code=$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" 2>/dev/null || echo "000")
+  if [[ "${allow_redirect}" == "1" ]]; then
+    case "${code}" in
+      200|301|302|304|404) : ;; # treat as reachable
+      000) code="unreachable" ;;
+      *) : ;;
+    esac
+  else
+    [[ "${code}" == "000" ]] && code="unreachable"
+  fi
+  printf '%s' "${code}"
+}
+
+summarize_service() {
+  local label="$1" key="$2" host="$3" port="$4" regex="$5" health_url="$6" allow_redirect="$7"
+  local log_path="$(proc::logfile "${key}")"
+  local pid state="STOPPED" pid_list="" health="n/a"
+  pid=$(proc::read_pid "${key}" || true)
+  if [[ -n "${pid}" ]] && proc::alive "${pid}"; then
+    state="RUNNING (managed)"
+    pid_list="pid ${pid}"
+  else
+    proc::clear_pid "${key}"
+    local listeners
+    listeners=$(proc::port_pids "${port}")
+    if [[ -n "${listeners}" ]]; then
+      local matched=0
+      for candidate in ${listeners}; do
+        [[ -z "${candidate}" ]] && continue
+        local cmd
+        cmd=$(proc::cmdline "${candidate}")
+        if [[ -n "${cmd}" && "${cmd}" =~ ${regex} ]]; then
+          matched=1
+          break
+        fi
+      done
+      state="RUNNING (external)"
+      if [[ "${matched}" == "1" ]]; then
+        pid_list="pid(s) ${listeners} (matches signature)"
+      else
+        pid_list="pid(s) ${listeners}"
+      fi
+    fi
+  fi
+  if [[ "${state}" != "STOPPED" ]]; then
+    health="$(health_code "${health_url}" "${allow_redirect}")"
+  fi
+  local suffix=""
+  if [[ -n "${pid_list}" ]]; then
+    suffix=" ${pid_list}"
+  fi
+  printf '%-3s : %s @ %s:%s%s\n' "${label}" "${state}" "${host}" "${port}" "${suffix}"
+  printf '      health=%s | log=%s\n' "${health}" "${log_path}"
+}
+
+main() {
+  ensure_canonical_root
+  mkdir -p "${RUN_DIR}"
+  printf 'Nomis root : %s\n' "${ROOT}"
+  printf 'Python     : %s\n' "${ROOT}/.venv/bin/python3"
+  printf 'Adopt flag : NOMIS_ADOPT_EXTERNAL=%s\n\n' "${ADOPT_FLAG}"
+  summarize_service "LLM" "llm" "127.0.0.1" "${LLM_PORT_CFG}" "${LLM_REGEX}" "${LLM_HEALTH_URL}" 0
+  summarize_service "API" "api" "0.0.0.0" 8081 "${API_REGEX}" "http://127.0.0.1:8081/api/health/live" 0
+  summarize_service "WEB" "web" "0.0.0.0" 3000 "${WEB_REGEX}" "http://127.0.0.1:3000" 1
+  printf '\nWindows check : powershell.exe -Command "curl.exe http://wsl.localhost:8081/api/health/live"\n'
+}
+
+main "$@"

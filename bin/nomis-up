@@ -2,98 +2,282 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-NOMIS_SCRIPT_NAME="nomis-up"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=bin/_nomis-common.sh
-source "${SCRIPT_DIR}/_nomis-common.sh"
+ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CANONICAL_ROOT="/root/nomis_project"
+RUN_DIR="${ROOT}/.run"
+PYTHON_BIN="${ROOT}/.venv/bin/python3"
+ADOPT_FLAG="${NOMIS_ADOPT_EXTERNAL:-0}"
+ENV_FILE="${NOMIS_ENV_FILE:-/etc/nomis.env}"
 
-ENV_SYNC="${SCRIPT_DIR}/env-sync"
-LLM_UP="${SCRIPT_DIR}/llm-up"
-API_UP="${SCRIPT_DIR}/api-up"
-WEB_UP="${SCRIPT_DIR}/web-up"
+MEMORY_LOG="${ROOT}/logs/memory.log"
 
-"${ENV_SYNC}"
-nomis::load_env
+if [[ -f "${ENV_FILE}" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "${ENV_FILE}"
+  set +a
+fi
 
-API_HOST="${API_HOST:-127.0.0.1}"
-API_PORT="${API_PORT:-8081}"
-WEB_HOST="${WEB_HOST:-127.0.0.1}"
-WEB_PORT="${WEB_PORT:-3000}"
-LLM_URL="${LLM_URL:-http://127.0.0.1:8010/v1}"
+VENVSRC="${ROOT}/.venv/bin/activate"
+if [[ -f "${VENVSRC}" ]]; then
+  # shellcheck disable=SC1091
+  source "${VENVSRC}"
+fi
 
-API_BASE="http://${API_HOST}:${API_PORT}"
-LLM_BASE="${LLM_URL%/}"
-WEB_BASE="http://${WEB_HOST}:${WEB_PORT}"
+source "${ROOT}/bin/lib/proc.sh"
 
-check_model() {
-  if [[ "${MODE}" != "proxy" ]]; then
-    return
+log() { printf '[nomis-up] %s\n' "$*"; }
+warn() { >&2 printf '[nomis-up] WARN %s\n' "$*"; }
+die() { warn "$*"; exit 1; }
+
+DEFAULT_LLM_PORT=8010
+LLM_PORT_CFG="${LLM_PORT:-${NOMIS_LLM_PORT:-${DEFAULT_LLM_PORT}}}"
+LLM_REGEX="llama_cpp\\.server.*--port[ =]?${LLM_PORT_CFG}"
+LLM_HEALTH_URL="${LLM_HEALTH_URL:-http://127.0.0.1:${LLM_PORT_CFG}/v1/models}"
+LLM_READY_TIMEOUT="${NOMIS_LLM_READY_TIMEOUT:-240}"
+LLM_MODEL_PATH="${NOMIS_MODEL_PATH:-${ROOT}/models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf}"
+API_REGEX='uvicorn.*app\.main:app'
+WEB_REGEX='next|next-server'
+
+ensure_canonical_root() {
+  if [[ "${ROOT}" != "${CANONICAL_ROOT}" ]]; then
+    die "Expected repo at ${CANONICAL_ROOT}, found ${ROOT}."
   fi
-  local model_path
-  model_path="$(nomis::abspath "${NOMIS_MODEL_PATH:-models/active/current.gguf}")"
-  if [[ ! -f "${model_path}" ]]; then
-    nomis::die "Missing model file ${model_path}. Download a GGUF model or update NOMIS_MODEL_PATH."
+  if [[ "${ROOT}" == /mnt/* ]]; then
+    die "Running from /mnt paths is unsupported (Windows modules leak into runtime)."
+  fi
+  if [[ -n "${NOMIS_DIR:-}" && "${NOMIS_DIR}" == /mnt/* ]]; then
+    die "NOMIS_DIR points to ${NOMIS_DIR}. Move the repo to ${CANONICAL_ROOT}."
   fi
 }
 
-check_web_env() {
-  local expected="NEXT_PUBLIC_NOMIS_API=${API_BASE}"
-  local env_file="${PROJECT_ROOT}/apps/web/.env.local"
-  if [[ -f "${env_file}" ]]; then
-    local actual
-    actual="$(grep -m1 '^NEXT_PUBLIC_NOMIS_API=' "${env_file}" || true)"
-    if [[ "${actual}" != "${expected}" ]]; then
-      nomis::warn "NEXT_PUBLIC_NOMIS_API mismatch (${actual:-unset}). Run ./bin/env-sync to regenerate .env.local."
+ensure_python() {
+  if [[ -n "${CONDA_PREFIX:-}" ]]; then
+    die "Conda environment detected (${CONDA_PREFIX}). Deactivate it and use ${PYTHON_BIN}."
+  fi
+  if [[ ! -x "${PYTHON_BIN}" ]]; then
+    die "${PYTHON_BIN} missing. Run ./bin/env-sync to provision the venv."
+  fi
+  export PATH="${ROOT}/.venv/bin:${PATH}"
+  local current
+  current="$(command -v python3 2>/dev/null || true)"
+  if [[ "${current}" != "${PYTHON_BIN}" ]]; then
+    die "python3 resolves to ${current:-unknown}. Activate .venv (source .venv/bin/activate) before running make up."
+  fi
+  log "Python: $(${PYTHON_BIN} -V 2>/dev/null)"
+}
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || die "Missing command: $1"
+}
+
+port_pids() {
+  proc::port_pids "$1"
+}
+
+wait_http() {
+  local label="$1" url="$2" timeout="${3:-60}" log_path="$4"
+  for ((i=0; i<timeout; i++)); do
+    if curl --noproxy '*' -fsS --max-time 2 "$url" >/dev/null 2>&1; then
+      log "${label} ready (${url})"
+      return 0
     fi
+    sleep 1
+  done
+  [[ -n "${log_path}" && -f "${log_path}" ]] && tail -n 40 "${log_path}" >&2 || true
+  die "${label} did not become ready (${url})"
+}
+
+require_managed_slot() {
+  local name="$1" port="$2" regex="$3" allow_external="$4"
+  local pid
+  pid=$(proc::read_pid "${name}" || true)
+  if [[ -n "${pid}" ]]; then
+    if proc::alive "${pid}"; then
+      log "${name} already running (pid ${pid})"
+      return 0
+    fi
+    proc::clear_pid "${name}"
+  fi
+  local listeners
+  listeners=$(port_pids "${port}")
+  if [[ -n "${listeners}" ]]; then
+    if [[ "${allow_external}" == "1" ]]; then
+      log "${name} detected external listeners on port ${port} (pids: ${listeners})"
+      return 2
+    fi
+    die "${name} port ${port} already in use by pid(s) ${listeners}. Run NOMIS_ADOPT_EXTERNAL=1 make down to reclaim."
+  fi
+  return 1
+}
+
+start_llm() {
+  local log_path="$(proc::logfile llm)"
+  mkdir -p "${RUN_DIR}"
+  local state=0
+  if require_managed_slot "llm" "${LLM_PORT_CFG}" "${LLM_REGEX}" 1; then
+    state=0
+  else
+    state=$?
+  fi
+  case "${state}" in
+    0)
+      wait_http "LLM" "${LLM_HEALTH_URL}" "${LLM_READY_TIMEOUT}" "${log_path}"
+      return
+      ;;
+    1)
+      log "Starting LLM via bin/llm-up"
+      : > "${log_path}"
+      if ! PROC_ROOT="${ROOT}" PROC_RUN_DIR="${RUN_DIR}" NOMIS_MODEL_PATH="${LLM_MODEL_PATH}" "${ROOT}/bin/llm-up" >>"${log_path}" 2>&1; then
+        tail -n 40 "${log_path}" >&2 || true
+        die "LLM failed to start (see ${log_path})"
+      fi
+      wait_http "LLM" "${LLM_HEALTH_URL}" "${LLM_READY_TIMEOUT}" "${log_path}"
+      return
+      ;;
+    2)
+      log "LLM running externally on port ${LLM_PORT_CFG}; skipping managed start"
+      if curl --noproxy '*' -fsS --max-time 2 "${LLM_HEALTH_URL}" >/dev/null 2>&1; then
+        log "LLM external endpoint responded"
+      else
+        warn "LLM external endpoint not reachable; continuing"
+      fi
+      return
+      ;;
+  esac
+}
+
+start_api() {
+  local log_path="$(proc::logfile api)"
+  mkdir -p "${RUN_DIR}"
+  local state=0
+  if require_managed_slot "api" 8081 "${API_REGEX}" 0; then
+    state=0
+  else
+    state=$?
+  fi
+  if [[ "${state}" == "0" ]]; then
+    wait_http "API" "http://127.0.0.1:8081/api/health/live" 30 "${log_path}"
+    return
+  elif [[ "${state}" != "1" ]]; then
+    die "Unexpected API state ${state}"
+  fi
+  log "Starting API on 0.0.0.0:8081"
+  : > "${log_path}"
+  (
+    cd "${ROOT}/apps/api"
+    env \
+      PYTHONPATH="${ROOT}:${ROOT}/apps/api" \
+      NOMIS_UPSTREAM_TTFB_SECONDS="${NOMIS_UPSTREAM_TTFB_SECONDS:-60}" \
+      NOMIS_UPSTREAM_TIMEOUT_SECONDS="${NOMIS_UPSTREAM_TIMEOUT_SECONDS:-180}" \
+      NOMIS_TIMEOUT="${NOMIS_TIMEOUT:-180}" \
+      "${PYTHON_BIN}" -m uvicorn app.main:app --host 0.0.0.0 --port 8081 --log-config "${ROOT}/logging.ini" \
+      >>"${log_path}" 2>&1 &
+    proc::write_pid api $!
+  )
+  wait_http "API" "http://127.0.0.1:8081/api/health/live" 60 "${log_path}"
+}
+
+start_web() {
+  local log_path="$(proc::logfile web)"
+  mkdir -p "${RUN_DIR}"
+  local state=0
+  if require_managed_slot "web" 3000 "${WEB_REGEX}" 0; then
+    state=0
+  else
+    state=$?
+  fi
+  if [[ "${state}" == "0" ]]; then
+    wait_http "Web" "http://127.0.0.1:3000" 30 "${log_path}"
+    return
+  elif [[ "${state}" != "1" ]]; then
+    die "Unexpected Web state ${state}"
+  fi
+  require_cmd npm
+  log "Starting web console on 0.0.0.0:3000"
+  : > "${log_path}"
+  (
+    cd "${ROOT}/apps/web"
+    npm run dev -- --hostname 0.0.0.0 --port 3000 >>"${log_path}" 2>&1 &
+    proc::write_pid web $!
+  )
+  wait_http "Web" "http://127.0.0.1:3000" 60 "${log_path}"
+}
+
+cleanup_process() {
+  local label="$1" pattern="$2"
+  local pid
+  pid=$(proc::read_pid "$label" || true)
+  if [[ -n "${pid}" ]]; then
+    proc::kill_grace "${pid}" 5 || true
+    proc::clear_pid "$label" || true
+  fi
+  if pkill -f "$pattern" >/dev/null 2>&1; then
+    log "Terminated residual ${label} processes (pattern: ${pattern})"
   fi
 }
 
-check_model
-check_web_env
-
-if [[ "${MODE}" == "proxy" ]]; then
-  nomis::log "Ensuring local llama.cpp server is running"
-  "${LLM_UP}" || nomis::die "llama.cpp server failed to start"
-else
-  nomis::log "MODE=${MODE}, skipping llama.cpp bootstrap"
-fi
-
-nomis::log "Starting API"
-"${API_UP}" || nomis::die "API failed to start"
-
-nomis::log "Starting web"
-"${WEB_UP}" || nomis::die "Web failed to start"
-
-declare -a CHECKS=(
-  "Health live|${API_BASE}/api/health/live"
-  "Health ready|${API_BASE}/api/health/ready"
-  "Health upstream|${API_BASE}/api/health/upstream"
-  "Metrics|${API_BASE}/api/metrics"
-  "LLM models|${LLM_BASE}/models"
-)
-
-green=""
-reset=""
-if command -v tput >/dev/null 2>&1; then
-  green="$(tput setaf 2)"
-  reset="$(tput sgr0)"
-fi
-
-nomis::log "Post-start checks"
-ok_count=0
-for entry in "${CHECKS[@]}"; do
-  IFS='|' read -r label url <<<"${entry}"
-  if response=$(curl -fsS --max-time 5 "${url}" 2>/dev/null); then
-    printf '[nomis-up] %-14s %s\n' "${label}:" "${response}"
-    ok_count=$((ok_count + 1))
-  else
-    printf '[nomis-up] %-14s (failed, see logs)\n' "${label}:"
+guard_process() {
+  if ! cleanup_process "$@"; then
+    log "Residual process cleanup for $1 completed"
   fi
-  IFS=$'\n\t'
-done
+}
 
-printf '%sNomis stack is up!%s\n' "${green}" "${reset}"
-printf 'API   %s\n' "${API_BASE}"
-printf 'WEB   %s\n' "${WEB_BASE}"
-printf 'LLM   %s\n' "${LLM_BASE}"
-printf 'Logs  %s\n' "${LOGS_DIR}"
+guard_services() {
+  guard_process "api" 'uvicorn.*app.main:app'
+  guard_process "web" 'next dev'
+  guard_process "llm" 'llama_cpp.server'
+}
+
+preflight_cleanup() {
+  log "Running preflight cleanup for managed services"
+  local patterns=(
+    'uvicorn app.main'
+    'llama_cpp.server'
+    'service.memory_daemon'
+    'next dev'
+  )
+  for pattern in "${patterns[@]}"; do
+    if pkill -f "${pattern}" >/dev/null 2>&1; then
+      log "Preflight terminated residual processes matching '${pattern}'"
+    fi
+  done
+  if [[ -d "${RUN_DIR}" ]]; then
+    rm -f "${RUN_DIR}"/*.pid 2>/dev/null || true
+  fi
+}
+
+start_memory() {
+  mkdir -p "${RUN_DIR}" "${ROOT}/logs"
+  guard_process "memory" 'service.memory_daemon'
+  log "[nomis-memory] Launching memory daemon"
+  : > "${MEMORY_LOG}"
+  (nohup "${PYTHON_BIN}" -m service.memory_daemon >>"${MEMORY_LOG}" 2>&1 &
+    proc::write_pid memory $!)
+}
+
+print_summary() {
+  printf '\nStack online via managed cycle (NOMIS_ADOPT_EXTERNAL=%s).\n' "${ADOPT_FLAG}"
+  printf '  LLM : %s\n' "${LLM_HEALTH_URL}"
+  printf '  API : http://127.0.0.1:8081/api/health/live (curl --noproxy "*")\n'
+  printf '  WEB : http://127.0.0.1:3000 (or http://wsl.localhost:3000)\n'
+  printf '  Logs: .run/llm.log, .run/api.log, .run/web.log\n'
+}
+
+main() {
+  ensure_canonical_root
+  require_cmd curl
+  ensure_python
+  mkdir -p "${RUN_DIR}"
+
+  preflight_cleanup
+  guard_services
+  start_memory
+  start_llm
+  start_api
+  start_web
+  print_summary
+}
+
+main "$@"

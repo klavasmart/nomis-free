@@ -3,8 +3,9 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 . "$ROOT/bin/nomis-env.sh" >/dev/null
 PORT="${LLM_CHAT_PORT:-8012}"
-MODEL="$NOMIS_DIR/models/active/current.gguf"
-[ -f "$MODEL" ] || { echo "Нет модели: $MODEL"; exit 2; }
+MODEL_PATH="$NOMIS_DIR/models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+MODEL="$(readlink -f "$MODEL_PATH" 2>/dev/null || true)"
+[ -n "$MODEL" ] && [ -f "$MODEL" ] || { echo "Нет модели: $MODEL_PATH"; exit 2; }
 # если порт занят — выходим тихо
 if ss -lnt 2>/dev/null | grep -q ":$PORT "; then
   echo "LLM-chat уже слушает :$PORT"

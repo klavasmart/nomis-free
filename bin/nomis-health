@@ -65,7 +65,7 @@ check_sse() {
     -H 'Content-Type: application/json' -d "${sse_payload}" | grep -m1 -E 'event: (chunk|done|error)' >/dev/null; then
     pass "SSE endpoint returned events"
   else
-    fail "SSE endpoint stuck (check upstream or NOMIS_MAX_TTFB_SECONDS)."
+    fail "SSE endpoint stuck (check upstream or NOMIS_UPSTREAM_TTFB_SECONDS)."
   fi
   curl -sS -X DELETE "${API_BASE}/api/chats/${chat_id}" >/dev/null 2>&1 || true
 }

@@ -21,13 +21,29 @@ read_var() {
   printf '%s' "$fallback"
 }
 
-LLM_PORT=$(read_var "LLM_PORT" "8010")
+check_uvicorn_shebang() {
+  local uvicorn_path=".venv/bin/uvicorn"
+  if [[ ! -f "${uvicorn_path}" ]]; then
+    return
+  fi
+  local shebang
+  shebang=$(head -n 1 "${uvicorn_path}" 2>/dev/null || true)
+  if [[ "${shebang}" == *"/mnt/c/"* ]]; then
+    echo "[ERROR] ${uvicorn_path} points to Windows python (${shebang}). Remove .venv and recreate it inside WSL (rm -rf .venv && ./bin/env-sync)." >&2
+    exit 1
+  fi
+}
+
+check_uvicorn_shebang
+
+LLM_PORT=$(read_var "LLM_PORT" "8000")
 API_PORT=$(read_var "API_PORT" "8081")
 WEB_PORT=$(read_var "WEB_PORT" "3000")
 API_HOST=$(read_var "API_HOST" "127.0.0.1")
 WEB_HOST=$(read_var "WEB_HOST" "127.0.0.1")
 LLM_URL=$(read_var "LLM_URL" "http://127.0.0.1:${LLM_PORT}/v1")
 LLM_URL=${LLM_URL//\$\{LLM_PORT:-8010\}/$LLM_PORT}
+LLM_URL=${LLM_URL//\$\{LLM_PORT:-8000\}/$LLM_PORT}
 LLM_URL=${LLM_URL//\$\{LLM_PORT\}/$LLM_PORT}
 
 LLM_V1=${LLM_URL%/}

@@ -1,4 +1,5 @@
 pytest
+jsonschema>=4.0
 pytest-timeout
 requests
 xdoctest[colors]

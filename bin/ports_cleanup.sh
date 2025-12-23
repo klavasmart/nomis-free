@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-for P in 8010 8011 8090 8091; do
+for P in 8000 8011 8090 8091; do
   ss -ltnp | grep -q ":$P\\b" || continue
   echo ">> Чищу порт $P"
   lsof -nP -iTCP:$P -sTCP:LISTEN -t | xargs -r kill -TERM || true

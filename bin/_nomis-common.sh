@@ -30,6 +30,12 @@ nomis::require_cmd() {
   fi
 }
 
+nomis::ensure_no_conda() {
+  if [[ -n "${CONDA_PREFIX:-}" ]]; then
+    nomis::die "Detected active Conda environment (${CONDA_PREFIX}). Run 'conda deactivate' before starting Nomis (stack uses ${PROJECT_ROOT}/.venv)."
+  fi
+}
+
 nomis::load_env() {
   if [[ ! -f "${NOMIS_ENV_FILE}" ]]; then
     nomis::die "Environment file ${NOMIS_ENV_FILE} is missing. Run ./bin/env-sync first."
@@ -45,6 +51,25 @@ nomis::load_env() {
   MODE="${MODE:-proxy}"
   MODE="$(printf '%s' "${MODE}" | tr '[:upper:]' '[:lower:]')"
   mkdir -p "${LOGS_DIR}" "${STORAGE_DIR}" "${FILES_DIR}"
+  local loopback_list="127.0.0.1,localhost,::1"
+  if [[ -n "${NO_PROXY:-}" ]]; then
+    case ",${NO_PROXY}," in
+      *",127.0.0.1,"*) ;;
+      *) NO_PROXY="${NO_PROXY},${loopback_list}" ;;
+    esac
+  else
+    NO_PROXY="${loopback_list}"
+  fi
+  export NO_PROXY
+  if [[ -n "${no_proxy:-}" ]]; then
+    case ",${no_proxy}," in
+      *",127.0.0.1,"*) ;;
+      *) no_proxy="${no_proxy},${loopback_list}" ;;
+    esac
+  else
+    no_proxy="${loopback_list}"
+  fi
+  export no_proxy
 }
 
 nomis::abspath() {
@@ -126,7 +151,7 @@ nomis::wait_for_http() {
   local timeout="$2"
   local step=1
   for ((i=0; i<timeout; i+=step)); do
-    if curl -fsS --max-time 2 "${url}" >/dev/null 2>&1; then
+    if curl -fsS --noproxy '*' --max-time 2 "${url}" >/dev/null 2>&1; then
       return 0
     fi
     sleep "${step}"

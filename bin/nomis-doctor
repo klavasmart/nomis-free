@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CANONICAL_ROOT="/root/nomis_project"
+EXPECT_PY="${REPO_ROOT}/.venv/bin/python3"
+EXPECT_MODEL="${REPO_ROOT}/models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+DEFAULT_LLM_PORT=8000
+LLM_PORT_CFG="${LLM_PORT:-${NOMIS_LLM_PORT:-${DEFAULT_LLM_PORT}}}"
+LLM_HEALTH_URL="${LLM_HEALTH_URL:-http://127.0.0.1:${LLM_PORT_CFG}/v1/models}"
+STATUS=0
+
+log(){ printf '[nomis-doctor] %s\n' "$*"; }
+fail(){ log "FAIL: $*"; STATUS=1; }
+ok(){ log "OK: $*"; }
+
+check_root(){
+  if [[ "${REPO_ROOT}" != "${CANONICAL_ROOT}" ]]; then
+    fail "repo path ${REPO_ROOT} (expected ${CANONICAL_ROOT})"
+  elif [[ "${REPO_ROOT}" == /mnt/* ]]; then
+    fail "repo lives under /mnt; move it to ${CANONICAL_ROOT}"
+  elif [[ -n "${NOMIS_DIR:-}" && "${NOMIS_DIR}" == /mnt/* ]]; then
+    fail "NOMIS_DIR points to ${NOMIS_DIR}; relocate to ${CANONICAL_ROOT}"
+  else
+    ok "repo location ${REPO_ROOT}"
+  fi
+}
+
+check_python(){
+  local current
+  current="$(command -v python3 2>/dev/null || true)"
+  if [[ -z "${current}" ]]; then
+    fail "python3 not found"
+    return
+  fi
+  if [[ ! -x "${EXPECT_PY}" ]]; then
+    fail "missing ${EXPECT_PY}; run ./bin/env-sync"
+    return
+  fi
+  if [[ "${current}" != "${EXPECT_PY}" ]]; then
+    fail "python3 -> ${current}; activate ${EXPECT_PY} (source .venv/bin/activate)"
+  else
+    ok "python3 from ${current}"
+  fi
+  if [[ -n "${CONDA_PREFIX:-}" ]]; then
+    fail "Conda active (${CONDA_PREFIX}); run 'conda deactivate'"
+  fi
+}
+
+check_windows_paths(){
+  if [[ "${PYTHONPATH:-}" == *"/mnt/"* ]] || [[ "${NOMIS_DIR:-}" == /mnt/* ]]; then
+    fail "Detected /mnt path in PYTHONPATH/NOMIS_DIR (${PYTHONPATH:-${NOMIS_DIR:-unset}})"
+  else
+    ok "no /mnt paths injected into runtime"
+  fi
+}
+
+check_model(){
+  if [[ -f "${EXPECT_MODEL}" ]]; then
+    ok "model present: ${EXPECT_MODEL}"
+  else
+    fail "missing model: ${EXPECT_MODEL}"
+  fi
+}
+
+check_port(){
+  local port="$1" name="$2"
+  if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -q ":${port} "; then
+    ok "${name} listening on ${port}"
+  elif command -v lsof >/dev/null 2>&1 && lsof -Pan -i ":${port}" -sTCP:LISTEN >/dev/null 2>&1; then
+    ok "${name} listening on ${port}"
+  else
+    fail "${name} not listening on ${port}"
+  fi
+}
+
+check_http(){
+  local url="$1" label="$2" allow_redirect="$3"
+  local code
+  code=$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 3 "$url" 2>/dev/null || echo "000")
+  if [[ "${allow_redirect}" == "1" ]]; then
+    case "${code}" in
+      200|301|302|303|304|307|308|404) ok "${label} reachable (${code})"; return ;; 
+    esac
+  fi
+  if [[ "${code}" == "200" ]]; then
+    ok "${label} reachable"
+  else
+    fail "${label} returned ${code}"
+  fi
+}
+
+check_root
+check_python
+check_windows_paths
+check_model
+check_port "${LLM_PORT_CFG}" "LLM"
+check_port 8081 "API"
+check_port 3000 "WEB"
+check_http "${LLM_HEALTH_URL}" "LLM" 0
+check_http "http://127.0.0.1:8081/api/health/live" "API (127.0.0.1)" 0
+check_http "http://wsl.localhost:8081/api/health/live" "API (wsl.localhost)" 0
+check_http "http://127.0.0.1:3000" "WEB" 1
+
+if [[ ${STATUS} -ne 0 ]]; then
+  exit ${STATUS}
+fi
+
+log "nomis doctor checks passed"
