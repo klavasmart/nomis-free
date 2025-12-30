@@ -18,8 +18,9 @@ from ..db.session import get_session
 from ..db.repos.continuum_repo import safe_add_dialogue_event
 from ..schemas import MessageCreate, MessageEdit, MessageRead, RegenRequest
 from ..services import messages as message_svc
+from apps.api.app.services import conversation_bridge, llm
 from service import conversation_engine
-from service import event_bus, llm
+from service import event_bus
 from memory.continuum_v0_1 import utc_ts
 
 router = APIRouter(prefix="/api/chats/{chat_id}/messages", tags=["messages"])
@@ -37,6 +38,55 @@ def _json_or(raw: str | None, fallback):
 
 
 TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _normalize_input_text(content: str) -> tuple[str, str]:
+    raw = content or ""
+    stripped = raw.lstrip()
+    lowered = stripped.lower()
+    for prefix, role in (("system:", "system"), ("assistant:", "assistant")):
+        if lowered.startswith(prefix):
+            normalized = stripped[len(prefix) :].strip()
+            return role, normalized
+    return "user", raw
+
+
+def _store_mode_message(
+    *,
+    chat_id: str,
+    role: str,
+    content: str,
+    attachments: list[dict] | None,
+) -> str:
+    now = datetime.utcnow().isoformat()
+    message_id = str(uuid4())
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO messages (id, chat_id, parent_id, role, status, content, created_at, attachments, params, request_id)
+            VALUES (?, ?, NULL, ?, 'ok', ?, ?, ?, NULL, NULL)
+            """,
+            (
+                message_id,
+                chat_id,
+                role,
+                content,
+                now,
+                _format_attachments(attachments or []),
+            ),
+        )
+        if role == "system":
+            conn.execute(
+                "UPDATE chats SET system_prompt=?, updated_at=? WHERE id=?",
+                (content, now, chat_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE chats SET updated_at=? WHERE id=?",
+                (now, chat_id),
+            )
+        conn.commit()
+    return message_id
 
 
 def _persist_assistant_message(message_id: str, content: str, metadata: dict | None = None) -> None:
@@ -287,17 +337,28 @@ async def create_message(
 ):
     params = payload.params or {}
     attachments = payload.attachments or []
+    incoming_role, normalized_text = _normalize_input_text(payload.content or "")
+    user_text = normalized_text
     message_request_id = payload.request_id or f"req_{uuid4().hex}"
     now = datetime.utcnow().isoformat()
     force_sync = _truthy(sync) or request.headers.get('x-force-sync', '') == '1'
     accept_header = (request.headers.get('accept') or '').lower()
     wants_stream = ('text/event-stream' in accept_header) and not force_sync
     phase = "Integration"
+    if incoming_role in {"system", "assistant"}:
+        message_id = _store_mode_message(
+            chat_id=chat_id,
+            role=incoming_role,
+            content=user_text,
+            attachments=attachments,
+        )
+        return _message_payload(message_id)
+
     await _publish_event(
         event="senses.text.in",
         session_id=str(chat_id),
         corr_id=str(message_request_id),
-        data={"text": payload.content},
+        data={"text": user_text},
         meta={"phase": phase},
     )
     await _publish_event(
@@ -321,12 +382,13 @@ async def create_message(
             (
                 user_id,
                 chat_id,
-                payload.content,
+                user_text,
                 now,
                 _format_attachments(attachments),
             ),
         )
-        assistant_id = str(uuid4())
+        provided_assistant_id = getattr(payload, "id", None)
+        assistant_id = str(provided_assistant_id) if provided_assistant_id else str(uuid4())
         conn.execute(
             """
             INSERT INTO messages (id, chat_id, parent_id, role, status, content, created_at, attachments, params, request_id)
@@ -350,7 +412,7 @@ async def create_message(
                 session,
                 conversation_id=str(chat_id),
                 speaker="human",
-                content=payload.content,
+                content=user_text,
                 meta={
                     "message_id": user_id,
                     "request_id": message_request_id,
@@ -361,6 +423,8 @@ async def create_message(
     except Exception:  # pragma: no cover - best-effort logging
         logger.exception("continuum: failed to write dialogue_event for user")
 
+    payload_meta = getattr(payload, "meta", None) or {}
+
     meta = {
         'chat_id': chat_id,
         'assistant_id': assistant_id,
@@ -370,11 +434,56 @@ async def create_message(
         'parent_id': user_id,
     }
 
+    engine_hint = params.get("engine") if isinstance(params, dict) else None
+
     if not wants_stream:
-        assistant_text = await conversation_engine.speak(
-            chat_id, assistant_id, payload.content, params, meta
-        )
-        _persist_assistant_message(assistant_id, assistant_text)
+        metadata_blob: dict | None = None
+        use_bridge = engine_hint in {None, "", "nomis"} or bool(payload_meta)
+        if engine_hint == "stub":
+            assistant_text = f"(stub) {user_text}"
+            metadata_blob = payload_meta or {}
+        elif use_bridge:
+            reply = conversation_bridge.process_sync_message(
+                {"id": chat_id, "system_prompt": params.get("system") if params else None},
+                user_text,
+                params=params,
+                meta=payload_meta,
+            )
+            assistant_text = (
+                reply.get("text_for_architect")
+                or reply.get("text")
+                or reply.get("reply", "")
+            )
+            metadata_blob = reply.get("meta") or reply.get("extras") or {}
+        else:
+            assistant_text = await conversation_engine.speak(
+                chat_id, assistant_id, user_text, params, meta
+            )
+        metadata_blob = metadata_blob or {}
+        llm.safe_attach_mind_loop_to_metadata(metadata_blob, assistant_text)
+        if isinstance(metadata_blob, dict):
+            patch = (
+                metadata_blob.get("nomis_extras", {})
+                .get("mind_loop", {})
+                .get("patch")
+            )
+            micro = patch.get("micro_action") if isinstance(patch, dict) else None
+            if not micro:
+                try:
+                    patch_record = llm._select_active_pattern_patch()  # type: ignore[attr-defined]
+                except Exception:  # pragma: no cover - safety net
+                    patch_record = None
+                if patch_record and patch_record.get("micro_action"):
+                    metadata_blob.setdefault("patch_micro_action", patch_record["micro_action"])
+                    target = metadata_blob.setdefault("nomis_extras", {}).setdefault(
+                        "mind_loop", {}
+                    )
+                    patch_target = target.setdefault("patch", {}) if isinstance(target, dict) else {}
+                    patch_target.setdefault("patch_id", patch_record.get("patch_id"))
+                    patch_target.setdefault("micro_action", patch_record.get("micro_action"))
+                    patch_target.setdefault("patch_thought", patch_record.get("patch_thought"))
+                    patch_target.setdefault("auto_thought", patch_record.get("auto_thought"))
+        _persist_assistant_message(assistant_id, assistant_text, metadata_blob)
         try:
             with get_session() as session:
                 safe_add_dialogue_event(
@@ -391,7 +500,7 @@ async def create_message(
                 )
         except Exception:  # pragma: no cover - best-effort logging
             logger.exception("continuum: failed to write dialogue_event for assistant (sync)")
-        result = {"content": assistant_text}
+        result = _message_payload(assistant_id)
         await _publish_event(
             event="policy.anti_idol",
             session_id=str(chat_id),
@@ -413,18 +522,7 @@ async def create_message(
         )
         return result
     else:
-        return EventSourceResponse(
-            _llm_event_stream(
-                prompt=payload.content,
-                chat_id=chat_id,
-                assistant_id=assistant_id,
-                request_id=message_request_id,
-                phase=phase,
-                meta=meta,
-                params=params,
-            ),
-            media_type="text/event-stream",
-        )
+        return _eventstream(meta, user_text, params or {})
 
 
 @router.post("/{assistant_id}/regen")
@@ -461,6 +559,7 @@ async def regen_message(
     params_base = regen_ctx['params']
     attachments_snapshot = regen_ctx['attachments']
     new_id = regen_ctx['pending']['id']
+    engine_hint = (params_base or {}).get("engine")
 
     meta = {
         'chat_id': chat_id,
@@ -474,24 +573,16 @@ async def regen_message(
     }
 
     if not wants_stream:
-        response = await conversation_engine.speak(
-            chat_id, new_id, user_row["content"], params_base, meta
-        )
+        if engine_hint == "stub":
+            response = f"(regen stub) {user_row['content']}"
+        else:
+            response = await conversation_engine.speak(
+                chat_id, new_id, user_row["content"], params_base, meta
+            )
         _persist_assistant_message(new_id, response)
-        return {"content": response}
+        return _message_payload(new_id)
     else:
-        return EventSourceResponse(
-            _llm_event_stream(
-                prompt=user_row["content"],
-                chat_id=chat_id,
-                assistant_id=new_id,
-                request_id=regen_ctx['request_id'],
-                phase="Integration",
-                meta=meta,
-                params=params_base,
-            ),
-            media_type="text/event-stream",
-        )
+        return _eventstream(meta, user_row["content"], params_base or {})
 
 
 @router.patch("/{message_id}", response_model=MessageRead)

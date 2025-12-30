@@ -5,9 +5,16 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Optional
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from apps.api.app.db.models.continuum import DialogueEvent, Scroll, ScrollTag, StateSnapshot
+from apps.api.app.db.models.continuum import (
+    DialogueEvent,
+    PatternPatch,
+    Scroll,
+    ScrollTag,
+    StateSnapshot,
+)
 
 
 def safe_add_dialogue_event(
@@ -64,3 +71,23 @@ def create_scroll(
     for tag in tags or []:
         db.add(ScrollTag(scroll_id=scroll.scroll_id, tag=tag))
     return scroll
+
+
+def pick_active_pattern_patch(db: Session) -> dict[str, Any] | None:
+    """Return one random active pattern patch for mind-loop enrichment."""
+
+    stmt = (
+        select(PatternPatch)
+        .where(PatternPatch.active.is_(True))
+        .order_by(func.random())
+        .limit(1)
+    )
+    patch = db.execute(stmt).scalars().first()
+    if not patch:
+        return None
+    return {
+        "patch_id": patch.patch_id,
+        "auto_thought": patch.auto_thought,
+        "patch_thought": patch.patch_thought,
+        "micro_action": patch.micro_action,
+    }
