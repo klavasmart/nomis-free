@@ -82,3 +82,5 @@ open-codex/
 !/apps/web/.env.local.example
 /naura/
 vendor/ark-codex/
+
+/vendor/ark-codex/
