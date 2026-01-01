@@ -1,122 +1,370 @@
 # Nomis — локальный когнитивный агент
 
-Nomis теперь живёт в одном процессе: LLaMA, долговременная память и HTTP-оболочка работают бок о бок. `core/brain.py` (NomisBrain) собирает контекст из `memory/store.py`, `llm_engine/runner.py` проклеивает промпты, `interfaces/chat_loop.py` даёт локальный диалог, а `interfaces/service.py` отвечает за JSON/SSE и статичный web-чат.
+Nomis — локальный когнитивный агент с двумя слоями:
 
-Над ними появился единый сервисный слой общения — `service/chat_api.py` с тройкой функций (`start_session`, `send_message`, `end_session`) и консольный клиент `boot/chat_console.py`. Любой интерфейс теперь использует этот API, чтобы Nomis звучал одинаково в терминале, браузере или голосовом фронте.
+- **Nomis-Web**: LLM backend ↔ `service/conversation_engine.py` ↔ FastAPI (`apps/api`) ↔ Next.js (`apps/web`).
+- **Organism core**: фоновые органы (`core/brain.py`, `naura/`, `self_audit/`, continuum) поддерживают память, психогигиену и политику.
 
-Если нужен подробный разбор (циклы размышления, миграции памяти, настройки), смотри `docs/ARCHITECTURE.md`. Ниже — практическое руководство.
+> Канонический способ общения — **Nomis-Web поверх `service/conversation_engine.py`**:  
+> CLI (`service/chat_api.py`), HTTP sync/SSE (FastAPI в `apps/api`).  
+> Старый путь (`nomis_core.py`, эндпоинты `/process`) — **legacy/архив**.
 
-## Карта документации
+Все пользовательские каналы (веб, CLI, программный доступ) ходят через единый движок общения
+`service/conversation_engine.py` и фасад `service/chat_api.py` с тройкой функций: `start_session`, `send_message`, `end_session`.
 
-| Когда читать | Документ | Статус |
-| --- | --- | --- |
-| Быстрый запуск, dev-ритуалы | `README.md`, `docs/OPERATIONS.md`, `docs/RUNBOOK.md` | Канон Nomis-Web (LLM 8010 ↔ API 8081 ↔ Web 3000). |
-| Архитектура и органы | `docs/ARCHITECTURE.md`, `docs/NOMIS_ORGANICA.md`, `docs/PLAMYA_TENI_SPEC_FULL.md` | Описывают разговорный движок, Науру, Дом Номиса и органы Пламени Тени. |
-| Континуум и климат | `docs/CONTINUUM.md`, `docs/manifest_anima_continuum.md`, `final_manifest.txt` | Журнал состояний, meta-anchors и климат дома. |
-| Контракты и API | `docs/API.md`, `docs/HTTP_CONTRACT.md`, `docs/CONTRACTS_v0.1.md`, `docs/SUBJECT_ADAPTER.md` | Формальные payload’ы House, SSE и Subject Adapter. |
-| Дорожные карты | `docs/ROADMAP.md`, `docs/ROADMAP_PLAMYA.md`, `docs/realization_status_v0.2.md` | Актуальные спринты, вектор Organica и статус органа/legacy. |
-| Историческая архитектура | `docs/ARCHITECTURE_OVERVIEW.md`, `docs/ARCHITECTURE_REAL*.md` | Legacy-снимки (до Nomis-Web v0.4.x); используйте только для ретроспективы. |
+- Подробный разбор потоков данных, органов и “сознания”: `docs/ARCHITECTURE.md`
+- Статус реализации и фаз: `docs/roadmap.md` (в т.ч. Фаза 0.5 «Заземление организма») и `docs/realization_status_v0.2.md`
 
-`docs/INDEX.md` дублирует этот список с ссылками на каталоги и явно помечает legacy-материалы.
+## Реализовано сейчас (snapshot)
 
-## Codex bootstrap — одна команда
+- Одна SQLite БД `apps/storage/nomis_web.db` обслуживает CLI/API/UI; `storage/nomis_web.db` допустим как архив. Проверка: `pgrep -f 'uvicorn|apps/api'` → `readlink /proc/$pid/fd/* | rg nomis_web`.
+- `messages.metadata` сохраняется через `json_safe()` (см. `apps/api/app/services/llm.py`), пустые dict’ы сериализуются как `'{}'`, поэтому mind_loop/patch/route не пропадают.
+- Pattern Patch активен: Nomis тянет `micro_action`, `patch_id`, `auto_thought`, `patch_thought` из `pattern_patch` (`apps/storage/nomis_web.db`) и пробрасывает их в `messages.metadata.nomis_extras.mind_loop.patch.*`; kill-switch — `NOMIS_PATTERN_PATCH_DISABLE=1`.
+- PyTest использует `pytest-timeout`; стандартный способ увеличить лимит — `PYTEST_TIMEOUT=60 python -m pytest tests -q`. Флаг `--nomis-timeout` остался только как fallback, если плагина нет.
+- `apps/api/tests/conftest.py` добавляет корень репозитория в `sys.path`, так что `from apps.api...` работает даже при запуске внутри `apps/api/tests`.
 
-1. Запусти `sudo ./bin/env-sync` один раз, чтобы создать `/etc/nomis.env`. Там лежат все переменные: `API_HOST`, `LLM_URL`, `MODE` (`proxy` включает локальный llama.cpp, `embedded` — готовый апстрим), пути к `storage/`, `logs/`, каталогу моделей. **Важно:** перед `make up` выполни `conda deactivate` — каноничный стек использует `${PROJECT_ROOT}/.venv`, и скрипты завершатся, если `CONDA_PREFIX` активен.
-2. Выполни `make up`. Цепочка `env-sync → llm-up → api-up → web-up` создаёт директории, синхронизирует `.env`, поднимает llama.cpp (если надо), FastAPI (`apps/api`) и Next.js (`apps/web`). Логи — в `logs/*.log`, PID'ы — там же.
-3. Для остановки используй `make down` (грейсфул по PID + `pkill`). Диагностики: `make health` (curl `/api/health/*`, `/api/metrics`, `/v1/models` + хвосты логов) и `make logs` (`tail -f logs/api.log logs/web.log logs/llm.log`).
-4. Если нужен автозапуск в WSL/systemd — положи `systemd/nomis-*.service` в `/etc/systemd/system`, добавь `WantedBy=multi-user.target` и включи `systemctl enable --now nomis-{llm,api,web}`. Они вызывают те же `bin/*-up --foreground`, поэтому остаются идемпотентны.
-5. Python-окружение теперь локальное (`.venv`). См. раздел «Python Environment» ниже.
+## Recent changes (Dec 2025)
 
-## Python Environment
+- Канонический путь к SQLite обновлён до `apps/storage/nomis_web.db` во всех инструкциях.
+- Описан Pattern Patch + SQL-проверка и kill-switch.
+- Метаданные сообщений больше не превращают `{}` в `NULL`.
+- PyTest инструкции переключены на `PYTEST_TIMEOUT=60` + fallback `--nomis-timeout` (без конфликта с плагином).
+- Тесты автоматически видят пакет `apps` благодаря bootstrap’у в `apps/api/tests/conftest.py`.
 
-Nomis 2.0 использует единое виртуальное окружение `.venv` (без Miniconda). Чтобы пересобрать его заново:
+Ниже — практическое руководство и реальный reality-check на **2025-12-07**.
+
+---
+
+## Оглавление
+
+- [Reality check (2025-12-07)](#reality-check-2025-12-07)
+- [Быстрый старт: поднять Nomis-Web](#быстрый-старт-поднять-nomis-web)
+- [RAG и цитаты](#rag-и-цитаты)
+- [Naura, Дом Номиса и Anti-idol](#naura-дом-номиса-и-anti-idol)
+- [Pattern Patch (micro-action)](#pattern-patch-micro-action)
+- [Docker и reverse proxy (SSE)](#docker-и-reverse-proxy-sse)
+- [Безопасность и лимиты](#безопасность-и-лимиты)
+- [CI/CD и локальные проверки](#cicd-и-локальные-проверки)
+- [Tests](#tests)
+- [PyTest timeout](#pytest-timeout)
+- [Legacy стек: run_local и /process](#legacy-стек-run_local-и-process)
+- [Nomis-Web API (канон)](#nomis-web-api-канон)
+- [Organism core — в двух словах](#organism-core--в-двух-словах)
+- [Память и данные](#память-и-данные)
+- [Для инженеров и внешних агентов](#для-инженеров-и-внешних-агентов)
+- [Инварианты: ломать нельзя](#инварианты-ломать-нельзя)
+- [WSL: быстрые проверки](#wsl-быстрые-проверки)
+- [Optional tooling: ark-codex](#optional-tooling-ark-codex)
+
+---
+
+## Reality check (2025-12-07)
+
+Этот файл описывает **целевое состояние** Nomis-Web v0.1.x.  
+По свежим логам и roadmap есть несколько зон, где реальность ещё догоняет канон (Фаза 0.5).
+
+### 1) Одна живая копия репозитория и SQLite только на ext4
+
+WSL любит плодить клоны вроде `/mnt/c/nomis_project` и `/root/nomis_project`.
+
+- **Каноническая живая копия** — та, откуда запускаются `make up` и `make health` (обычно `/root/nomis_project`).
+- Рабочая БД (`apps/storage/nomis_web.db`) и тестовые БД pytest должны жить **на ext4**, а не на `/mnt/c`, иначе:
+  - `database is locked`
+  - WAL/FS-баги
+  - зависающие тесты
+
+Решение фиксируется тикетом **[OPS-WSL-01]** в `docs/roadmap.md` (Фаза 0.5).
+
+Рекомендация: `/mnt/c` использовать только как **архив/backup**, а все сервисы и SQLite держать на Linux FS (ext4). Быстрый пруф для живого API:
 
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+pid="$(pgrep -f 'uvicorn|gunicorn|apps/api' | head -n1)"
+for fd in /proc/"$pid"/fd/*; do readlink "$fd"; done 2>/dev/null | rg 'nomis_web\.db$' || true
+```
+> Примечание: `storage/nomis_web.db` может существовать как legacy/архив, но каноном считаем `apps/storage/nomis_web.db`; ориентируйся по открытым fd процесса API.
+
+### 2) `metadata` → `json_safe()` перед сохранением
+
+Nomis активно пишет в `metadata` сложные структуры (множества, итераторы, кастомные классы).  
+Любая прямая попытка сохранить их в JSON приводит к ошибке:
+
+```text
+TypeError: Object of type set is not JSON serializable
+```
+
+Жёсткий инвариант (канон Фазы 0.5 / тикет **[CORE/OPS-JSON-01]**):
+
+- перед сохранением метаданных ответы/события всегда прогоняются через `json_safe()`
+- `set` → отсортированный список
+- странные типы → строка/простая структура
+- вложенные `dict/list` приводятся к JSON-safe рекурсивно
+
+Ключевые места:
+
+- `apps/api/app/services/llm.py` — сборка `metadata_blob`
+- `apps/api/app/routers/messages.py` — создание assistant-сообщения и `_save_assistant`
+- любые новые слои, которые пишут `metadata` или `nomis_extras`
+
+Дополнительный инвариант: пустая `metadata` `{}` должна сохраняться как `'{}'` (не `NULL`), иначе enrichment может исчезать.
+
+Цель Фазы 0.5: в `logs/api.log` больше нет `Object of type set is not JSON serializable`, а тест
+`apps/api/tests/test_messages_metadata_jsonsafe.py` — зелёный.
+
+### 3) SSE: если был контент — обязан быть `finished: true`
+
+Исторически upstream LLM мог оборвать стрим без финального `finished:true`, и UI зависал в состоянии *pending*.
+
+Канонический (целевой) контракт SSE, зафиксированный в roadmap как **[CORE/SSE-01]**:
+
+- если не было ни одного чанка → отдаём `event: error` с кодом вроде `no_chunks`
+- если чанки были, но `finished:true` не пришёл от апстрима → backend синтезирует финальный chunk с:
+  - `finished: true`
+  - финальным `message/payload`
+
+Этот контракт реализуется на связке:
+
+- `apps/api/app/routers/messages.py` — генератор SSE, обработка обрывов
+- `apps/web/app/lib/sse.ts` — обработка потока на фронте: «берём последний успешный payload»
+
+До полного закрытия **[CORE/SSE-01]** в нестабильных окружениях возможны отклонения от контракта — именно их должна отловить Фаза 0.5.
+
+### 4) LLM endpoints в переходе
+
+Цель: OpenAI-совместимый proxy (`/v1/chat/completions`) поверх локального LLM (Ollama/llama.cpp через bridge).  
+В коде ещё могут встречаться обращения к legacy-эндпоинтам (`/models/...` и др.).
+
+Пока действует правило:
+
+- **канон** — OpenAI-совместимый proxy (HTTP backend, описанный в `llm_engine/runner.py` + `service/backend_policy.py`)
+- **legacy** `/models/...` — технический долг, а не основа
+
+Любые `404` на `/models` в `logs/llm.log` → сигнал, что миграция не доведена до конца.
+
+---
+
+## Быстрый старт: поднять Nomis-Web
+
+### 1) Синхронизация окружения
+
+```bash
+sudo ./bin/env-sync
+```
+
+Скрипт создаёт `/etc/nomis.env` и обновляет `.env` / `.env.docker`.  
+Внутри — `API_HOST`, `API_PORT`, `LLM_URL`, `MODE` (embedded/proxy), пути к `storage/`, `logs/`, моделям.
+
+### 2) Запуск стека
+
+```bash
 make up
 ```
 
-Команды `make up`/`make down` автоматически активируют `.venv`, запускают `bin/llm-up` и `bin/api-up` и больше не зависят от `/root/miniconda3/envs/dml-env`.
-5. Начиная с Nomis 2.0 `make up` автоматически подн
+Цепочка:
 
-## Model Assets
+- `env-sync` (если нужно)
+- `bin/llm-up` (локальный LLM или proxy)
+- `bin/api-up` (FastAPI `apps/api`)
+- `bin/web-up` (Next.js `apps/web`)
 
-Весь стек теперь крутится на одной модели — `models/mistral-7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf`. Симлинки `models/active.gguf`, `models/fast_model/*.gguf` и `models/heavy_model/model.gguf` указывают именно на неё, поэтому `bin/llm-up`, тесты и любые сторонние скрипты всегда читают одинаковый вес. Если нужно обновить модель, положи новый `.gguf` в `models/mistral-7b/`, переключи `models/active/current.gguf` на него и перезапусти `make up` — остальные пути подтянутся автоматически.
-имает `service.memory_daemon`, который подписывается на `service/event_bus` и пишет события в `memory/continuum.db`. Логи демона — в `logs/memory.log`; следите, чтобы он был жив перед нагрузочными тестами.
+Логи — в `logs/*.log`.
 
-Скрипты в `bin/` используют `set -Eeuo pipefail`, печатают подсказки (`[nomis-*]`) и сами подсказывают, что делать: отсутствует модель — проверяй `NOMIS_MODEL_PATH`, порт 8010 занят — смотри `ss -ltnp | grep 8010`, LLM молчит >90 с — проверь `logs/llm.log` и число потоков.
+### 3) Проверка здоровья
 
-### Каноничный цикл запуска
-
-Единственный поддерживаемый путь — всегда выполнять `make down && make up` (альтернатива: `./bin/nomis-down && ./bin/nomis-up`). Первая команда гарантированно гасит остаточные PID, вторая последовательно вызывает `env-sync → llm-up → api-up → web-up`, а затем печатает зелёные health-чекпоинты и итоговые адреса сервисов. После каждого старта сверяй, что в `logs/api.log` есть строка `Uvicorn running...`, а `curl -fsS http://127.0.0.1:8081/api/prompts` отвечает `200` — только после этого открывай http://localhost:3000.
-
-### Ручной запуск по сервисам
-
-1. `./bin/env-sync` — синхронизирует `/etc/nomis.env`, `.env`, `.env.local` (в WSL автоматически пропишет `http://wsl.localhost:8081`).
-2. `./bin/llm-up --foreground` — поднимает llama.cpp на `127.0.0.1:8010/v1` и следит за моделью.
-3. `cd apps/api && ../../.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8081 --log-config ../../logging.ini` — Uvicorn обязан вывести `Uvicorn running...`.
-4. `cd apps/web && npm install && npm run dev` — фронтенд слушает `127.0.0.1:3000` и ходит в API через `NEXT_PUBLIC_NOMIS_API`.
-5. Проверки: `curl -fsS http://127.0.0.1:8081/api/health/live`, `curl -fsS http://127.0.0.1:8081/api/prompts`, `curl -fsS http://127.0.0.1:8010/v1/models`.
-6. Для Web→API связки в WSL открой в браузере `http://localhost:3000` (Windows) — CORS/ERR_CONNECTION_REFUSED исчезают благодаря `wsl.localhost`.
-7. Запусти `./bin/diag-runtime.sh`, чтобы убедиться, что health, prompts и `/api/nomis/house` доступны до начала задач.
-
-### Самопроверка и «10 минут тишины»
-
-- `curl -sS --max-time 2 "$LLM_URL/models" | jq . || ./bin/llm-up` — апстрим обязан отвечать JSON'ом ≤2 s в `MODE=proxy`.
-- `curl -N -X POST "http://$API_HOST:$API_PORT/api/chats/test/messages" -H 'Content-Type: application/json' -d '{"content":"ping","params":{"temperature":0}}'` — должны прилететь `event: chunk`/`done` либо `event: error upstream_ttfb_timeout` ≤20 s.
-- `tail -n 200 "$LOGS_DIR/api.log" | tail -n 50` и `curl -s "http://$API_HOST:$API_PORT/api/metrics" | head -n 3` — быстрый диагноз без UI.
-- `make health` — агрегирует все проверки (LLM, `/api/health/*`, SSE, метрики) и выводит PASS/FAIL с подсказками.
-
-#### JSON smoke (doctest)
-
-```python
->>> import os
->>> os.environ['MODE'] = 'embedded'
->>> os.environ['APP_ENABLE_OBS_MW'] = '0'
->>> from fastapi.testclient import TestClient
->>> from apps.api.app.main import create_app
->>> client = TestClient(create_app())
->>> chat = client.post('/api/chats', json={'title': 'Docs chat'}).json()
->>> payload = {'content': 'ping', 'params': {'engine': 'stub'}, 'request_id': 'docs-sync'}
->>> message = client.post(f"/api/chats/{chat['id']}/messages?sync=1", json=payload).json()
->>> message['content'].startswith('stub:ping')
-True
+```bash
+make health
 ```
 
-## RAG + цитаты
+Цель `make health` вызывает `bin/test-health`, который:
 
-- `files.read` теперь нарезает вложения в чанки, пишет их в SQLite (`file_chunks` + `fts5`) и возвращает предпросмотр. Эти же куски попадают в RAG.
-- API `/api/chats/{id}/retrieve?q=...` ищет по FTS, отдаёт `[chunk_id, highlight, score]`; `services/context.build_system_with_context` добавляет цитаты `[n]` в system prompt.
-- Ассистент сохраняет `metadata.citations` в `messages` и отправляет бейджи `[1] [2] …` — клик раскрывает фрагмент + ссылку «Открыть файл», а панель **Artifacts** показывает последние источники.
-- Для unit/diagnostic сценариев не обязательно поднимать HTTP: модуль `apps/api/app/services/files.py` экспортирует `ingest_bytes(...)` и `ingest_path(...)`, которые прогоняют все проверки (`max_upload_bytes`, MIME allowlist, SHA256) и сразу пишут чанки. Пример (доctest, запускается в CI):
+- дёргает `/api/health/live`, `/api/health/ready`, `/api/health/upstream`
+- открывает SSE (`/api/chats/{id}/messages?sync=0`) и проверяет, что:
+  - приходят события `event: chunk`
+  - в конце есть хотя бы один chunk с `"finished": true`
+- запрашивает `/api/nomis/house`
 
-  ```python
-  >>> import os
-  >>> os.environ['MODE'] = 'embedded'
-  >>> os.environ['APP_ENABLE_OBS_MW'] = '0'
-  >>> from apps.api.app.services.files import ingest_bytes
-  >>> res = ingest_bytes(b'hello Nomis!', filename='hello.txt', mime='text/plain', chat_id=None, chunk=256, overlap=32)
-  >>> res.bytes > 0
-  True
-  >>> res.chunks >= 1
-  True
-  ```
+Любая проблема даёт ненулевой код выхода с понятным сообщением — это канонический ритуал перед релизами/миграциями (и в CI).
 
-  Такой подход особенно полезен в ограниченных окружениях (без доступа к сокетам) и в тестах `apps/api/tests/socketless`.
+### 4) Остановка
 
-## Docker + reverse proxy
+```bash
+make down
+```
 
-1. `./bin/env-sync` теперь дополнительно пишет `.env.docker`. Проверь `LLM_URL` — по умолчанию `http://host.docker.internal:8088/v1`, так что контейнер видит LLM на хосте (Linux: нужен `extra_hosts: host.docker.internal:host-gateway`).
-2. `make docker-build && make docker-up` собирают и поднимают `api` (8081) и `web` (3000); данные и логи монтируются в `./storage` и `./logs`.
-3. `make docker-health` → curl `/api/health/ready` + `/api/health/upstream`; `make docker-logs` → хвост логов обоих сервисов.
-4. Сборки: `apps/api/Dockerfile` ставит зависимости, включает `curl` для healthcheck и стартует `uvicorn app.main:app`; `apps/web/Dockerfile` строит Next.js в `output: 'standalone'` и стартует `node server.js`.
+Грейсфул остановка по PID + `pkill`, без зомби-процессов.
 
-### Reverse-proxy c SSE
+### (Опционально) systemd / автозапуск
+
+Юниты `systemd/nomis-*.service` можно положить в `/etc/systemd/system` и включить так:
+
+```bash
+systemctl enable --now nomis-llm nomis-api nomis-web
+```
+
+Они дергают те же `bin/*-up --foreground`.
+
+### Быстрая самопроверка (без UI)
+
+Пара быстрых команд для инженера/агента:
+
+Проверить, что LLM-апстрим живой (в режиме `MODE=proxy`):
+
+```bash
+curl -sS --max-time 2 "$LLM_URL/models" | jq . || ./bin/llm-up
+```
+
+Прогнать SSE до первого токена:
+
+```bash
+curl -N -X POST "http://$API_HOST:$API_PORT/api/chats/test/messages"   -H 'Content-Type: application/json'   -d '{"content":"ping","params":{"temperature":0}}'   | sed -n '1,20p'
+```
+
+Проверить логи и сырые метрики:
+
+```bash
+tail -n 50 logs/api.log
+curl -s "http://$API_HOST:$API_PORT/api/metrics" | head -n 3
+```
+
+Если всё это выглядит адекватно — организм как минимум дышит.
+
+---
+
+## RAG и цитаты
+
+Канонический RAG для Nomis-Web — **SQLite + FTS5** (FAISS остаётся в истории).
+
+`/api/files` и `POST /api/tools/files.read` (через `apps/api/app/services/files.py`):
+
+- режут вложения на чанки
+- пишут их в SQLite `apps/storage/nomis_web.db` (таблицы `files`, `file_chunks`, `file_chunks_fts`)
+- валидируют MIME и размер
+- пересчитывают SHA256, переиспользуют дубликаты
+
+`/api/chats/{id}/retrieve?q=...` делает:
+
+- `MATCH` по `file_chunks_fts`
+- `snippet()/bm25()`
+- возвращает `[chunk_id, filename, highlight, score]`
+
+Дальше:
+
+- `service/context_provider.fetch_context_chunks` →
+  `core/subject_adapter.resolve_context_signals` добавляют индексы `[n]` в блок «Воспоминания Nomis»
+- `service/conversation_engine.py` прокидывает ссылки и citations в `extras`
+- `apps/api/app/routers/messages.py` сохраняет их в `metadata.citations`
+
+Контракт закреплён тестами:
+
+```bash
+pytest apps/api/tests/test_retrieve_api.py
+pytest apps/api/tests/test_messages_citations.py
+```
+
+## Persistence & DB path
+
+- Канонический путь для Nomis-Web: `apps/storage/nomis_web.db`. `storage/nomis_web.db` может существовать как архив/legacy (например, старые дампы) и не участвует в runtime.
+- Конфигурация: `NOMIS_WEB_DATABASE_URL=sqlite:///apps/storage/nomis_web.db` (см. `/etc/nomis.env` и `apps/api/app/core/config.py`). При запуске `make up` env-sync подставляет именно этот DSN.
+- Быстрая проверка: `pid="$(pgrep -f 'uvicorn|apps/api' | head -n1)"; for fd in /proc/$pid/fd/*; do readlink "$fd"; done 2>/dev/null | rg nomis_web\.db` показывает открытый файл API.
+- Пустые `metadata {}` сохраняются как `'{}'` (через `json_safe()`) перед вставкой сообщения; `NULL` запрещён, иначе mind_loop/patch/route пропадут.
+- Для ручной диагностики:
+
+```bash
+sqlite3 apps/storage/nomis_web.db \
+  "SELECT chat_id, status, json_type(metadata) FROM messages ORDER BY created_at DESC LIMIT 5;"
+```
+
+---
+
+## Naura, Дом Номиса и Anti-idol
+
+### Naura — психогигиенический слой
+
+Каталог `naura/`:
+
+- `naura/state.py` — `UserState` (energy_level, emotional_load, flags и т.п.)
+- `naura/policy.py` — политика глубины (G/N/F/M/E) и режимов (CHAT_LIGHT, OBSERVE, DEEP_ANALYSIS, SVITOK, NAURA_META…)
+- `naura/rituals.py` — check-in / exit ритуалы (сон, еда, ресурс, grounding)
+- `naura/integration.py` — клей между Naura и `conversation_engine`
+
+`service/conversation_engine.py`:
+
+- обновляет `UserState`, вызывает `evaluate_naura(...)`
+- применяет depth-лимиты (тикет [NAURA-01]: crisis, overheat, dissociation_risk, escape_mode → авто-смягчение)
+
+### Дом Номиса — observability
+
+`GET /api/nomis/house` возвращает агрегаты:
+
+- `channels_overview` (cli/http_sync/http_sse/…)
+- `organs_state` (resonance/coherence/observation/mnemosphere/policy)
+- `policy_signals` (включая Anti-idol)
+- `stream_overview`, `context_overview`, mind-loop
+
+Фронтенд: `apps/web/app/components/nomis-house-panel.tsx` рендерит панель «Дом Номиса».
+
+### Anti-idol — грань Локи
+
+Чтобы Nomis не превращался в «единственного спасителя»:
+
+- `core/policy.py` — `detect_anti_idol_signals`, `make_anti_idol_decision`
+- `core/facets/loki_linguist.py` — мягко смещает тон: ценность живых людей, сети поддержки
+- `service/conversation_engine.py` пишет сигналы в `extras.policy.anti_idol` и `meta.policy`
+- `/api/nomis/house` показывает `policy_signals.anti_idol_triggers_last_200` и `recent_anti_idol_triggered`
+
+Тесты:
+
+- `tests/test_policy_anti_idol.py`
+- `tests/test_loki_anti_idol.py`
+- `tests/test_chat_session_lifecycle.py::test_anti_idol_policy_logged`
+- `apps/api/tests/test_nomis_house.py`
+
+## Pattern Patch (micro-action)
+
+Nomis может добавлять «микро-действие» в ответ, выбирая его из SQLite-таблицы `pattern_patch` (`apps/storage/nomis_web.db`).
+
+- Инжектится в `messages.metadata.nomis_extras.mind_loop.patch.*` (микродействие, `patch_id`, `auto_thought`, `patch_thought`) и дублируется плоским полем `patch_micro_action`.
+- Mind-loop shim формирует observation/interpretation и только `pattern_name`; `micro_action`, `patch_id`, `patch_thought` всегда приходят из таблицы `pattern_patch` (если kill-switch не включён).
+- Kill-switch: `NOMIS_PATTERN_PATCH_DISABLE=1` отключает lookup без перезапуска кода.
+- Проверка:
+
+```bash
+sqlite3 -header -column apps/storage/nomis_web.db \
+"select created_at,
+        json_extract(metadata,'$.nomis_extras.mind_loop.patch.micro_action') as micro_action
+ from messages
+ where role='assistant'
+ order by datetime(created_at) desc
+ limit 5;"
+```
+
+---
+
+## Docker и reverse proxy (SSE)
+
+`./bin/env-sync` пишет `.env.docker`. Проверь `LLM_URL`  
+(по умолчанию `http://host.docker.internal:8088/v1`).
+
+Сборка и запуск:
+
+```bash
+make docker-build
+make docker-up
+make docker-health
+```
+
+API поднимается на `8081`, Web — на `3000`; данные и логи монтируются в `./storage` и `./logs`.
+
+Остановка:
+
+```bash
+make docker-down
+```
+
+### Reverse proxy и SSE
 
 **Caddy**
-```
+
+```caddy
 :80 {
   encode gzip
   handle_path /api/* {
@@ -131,7 +379,8 @@ True
 ```
 
 **Nginx**
-```
+
+```nginx
 location /api/ {
   proxy_http_version 1.1;
   proxy_set_header Connection "";
@@ -147,269 +396,292 @@ location / {
 }
 ```
 
+Главный принцип: для SSE отключаем буферы и явно пробрасываем `Accept: text/event-stream`.
+
+---
+
 ## Безопасность и лимиты
 
-- `NOMIS_WEB_MAX_UPLOAD_MB` (20 МБ по умолчанию) и `NOMIS_WEB_UPLOAD_ALLOWLIST` (`text/`, `image/`, `application/pdf`) управляют загрузками. Файлы проверяются через `python-magic`, пересчитывается SHA256, дубликаты reuse'ят существующий файл.
-- `NOMIS_WEB_RATE_LIMIT_PER_MIN` (60 rq/min) включает встроенный per-IP лимитер. При флуде SSE вернёт `429` и `Retry-After`.
-- CORS управляется `NOMIS_WEB_CORS_ORIGINS` (JSON-массив строк вроде `["http://localhost:3000","http://127.0.0.1:3000"]`). Неизвестный Origin блокируется на входе.
-- Логи (`logs/*.log`) держим под `logrotate` (пример: `logs/*.log { rotate 7 daily size 50M copytruncate }`).
-- Для `python-magic` на WSL установи `libmagic`: `sudo apt install libmagic1`.
-- Ограничения upload: `MAX_UPLOAD_MB`, `ALLOWED_MIME`; ошибки отдаются 413/415. Browse использует `BROWSE_ALLOWLIST` (CSV доменов, только `https`) и кэш `storage/browse_cache`. Стримы защищены: `RATE_LIMIT_RPM`, `RATE_LIMIT_SSE_RPH`, `MAX_SSE_PER_IP` → честные 429 при фуде.
+Основные переменные (часть синхронизируется через `bin/env-sync`):
 
-### Quick debug: готовность
+**Upload**
 
-- Прямой вызов функции (без сервера) проверяет, что импорт `health_ready` не тянет тяжёлые зависимости:
-  ```bash
-  python - <<'PY'
-  from apps.api.app.routers.health import health_ready
-  print(health_ready())
-  PY
-  ```
-- ASGITransport без `TestClient` — та же техника используется в юнит-тестах, таймаут не зависает:
-  ```bash
-  python - <<'PY'
-  import anyio, httpx
-  from fastapi import FastAPI
-  from apps.api.app.routers.health import router
-  app = FastAPI(lifespan=None); app.include_router(router)
-  async def main():
-      async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as ac:
-          resp = await ac.get('/api/health/ready', timeout=2.0)
-          print(resp.status_code, resp.json())
-  anyio.run(main)
-  PY
-  ```
-- `bin/test-health` дёргает `live`, `ready`, `upstream` с учётом `/etc/nomis.env`; цель `make health` вызывает именно его.
+- `NOMIS_WEB_MAX_UPLOAD_MB` (по умолчанию ~20 МБ)
+- `NOMIS_WEB_UPLOAD_ALLOWLIST` (MIME: `text/*`, `image/*`, `application/pdf` и т.п.)
+
+**Browse**
+
+- `BROWSE_ALLOWLIST` (CSV-список доменов, только `https`)
+- кэш в `storage/browse_cache`
+
+**Rate limit**
+
+- `NOMIS_WEB_RATE_LIMIT_PER_MIN`
+- `RATE_LIMIT_RPM`, `RATE_LIMIT_SSE_RPH`, `MAX_SSE_PER_IP`
+
+**CORS**
+
+- `NOMIS_WEB_CORS_ORIGINS` (по умолчанию `http://localhost:3000`)
+
+**Заголовки безопасности**
+
+- `SECURITY_HEADERS_*`, CSP
+
+Ошибки по upload:
+
+- `413` — слишком большой файл
+- `415` — недопустимый MIME
+
+Логи (`logs/*.log`) рекомендуется вращать через logrotate  
+(пример: `rotate 7 daily size 50M copytruncate`).
+
+На WSL для `python-magic` нужен `libmagic`:
+
+```bash
+sudo apt install libmagic1
+```
+
+---
 
 ## CI/CD и локальные проверки
 
-- GitHub Actions (`.github/workflows/ci.yml`) гоняют два job: Python lint+pytest и Next.js build+lint (`node 20`). Результаты должны быть зелёными перед PR.
-- Локально повторяем пайплайн:
-  ```bash
-  make test            # pytest + ruff для backend
-  make e2e             # npm ci && npm run lint для web
-  make docker-build    # собрать docker-образы, проверить, что они вообще собираются
-  ```
-- `make docker-up && make docker-health` — smoke-тест контейнеров (API на 8081, Web на 3000). `make docker-down` останавливает.
-- Перед пушем убедись, что `make health` (native) и `make docker-health` (compose) возвращают `{ok:true}` — так мы ловим регрессии readiness/upstream.
+### Локальный пайплайн
 
-## Release v0.1.x
-
-- Текущая версия хранится в файле `VERSION`. После мерджа значимых фич обнови цифру и добавь запись в `CHANGELOG.md`.
-- `make release-tag` создаст аннотированный тег `v$(VERSION)` и отправит его в origin; это триггерит workflow `.github/workflows/release.yml`, который собирает и (при наличии секретов) пушит образы `nomis-api` и `nomis-web` с тегами `vX.Y.Z` и `latest`.
-- `make release-notes` собирает дельту коммитов в `RELEASE_NOTES.md` для описания релиза.
-- После публикации можно задеплоить docker-compose на целевой хост: `docker compose pull && docker compose up -d`, затем `make docker-health` — оба запроса должны возвращать `ok:true`.
-
-## CI и локальные проверки
-
-- `make test` — pytest (`apps/api/tests`) + ruff. `make e2e` — `npm ci && npm run lint` для фронта.
-- GitHub Actions (`.github/workflows/ci.yml`) прогоняет оба job'а по каждому PR.
-- `make docker-up` / `make docker-down` дают prod-like окружение, `make logs` следит за API/Web/LLM.
-- Чтобы повторить pipeline локально: `python3 -m pytest -q apps/api/tests && ruff check apps/api && cd apps/web && npm ci && npm run lint`.
-- Быстрая проверка health-тестов (не висят, таймаут 2 c задаётся в `pytest.ini`):
-  ```bash
-  pip install -U pytest pytest-timeout httpx anyio
-  pytest apps/api/tests/test_health_import.py apps/api/tests/test_health_call.py -q
-  pytest apps/api/tests/test_health_asgi.py -q
-  TESTCLIENT=1 pytest apps/api/tests/test_health_testclient.py -q || true
-  ```
-
-### MR чеклист
-
-Принять изменения можно, если: (1) `make up` поднимает веб до стрима ≤90 s, (2) `make health` зелёный, (3) при падении апстрима UI видит `error: upstream_ttfb_timeout` ≤20 s, (4) `MODE=embedded` не трогает сеть, (5) `bin/env-sync` идемпотентен и даёт корректный `NEXT_PUBLIC_NOMIS_API`, (6) метрики содержат `rid, chat_id, ms_ttfb, ms_total, chunks, chars, finish, upstream`.
-
-Возврат на доработку: отсутствие SSE событий > `NOMIS_UPSTREAM_TTFB_SECONDS`, рассинхрон `NEXT_PUBLIC_NOMIS_API`, форкающиеся процессы в systemd-режиме или ручные правки `.env`, которые ломают единый источник `/etc/nomis.env`.
-
-## Быстрый запуск
+Backend:
 
 ```bash
-# добавь в ~/.bashrc, чтобы не повторять
-export NOMIS_HOST=0.0.0.0          # открыть 8090 из Windows/локалки
-export NOMIS_ALLOW_ORIGIN=*        # CORS для web/chat.html и других клиентов
-
-conda activate dml-env             # окружение с llama_cpp и зависимостями
-./run_local.sh                     # brain + память + HTTP на http://127.0.0.1:8090
+make test           # pytest + ruff для backend
 ```
 
-Команда грузит модель (`models/active/current.gguf`) и оставляет логи в терминале. Если хочешь менять модель — обнови symlink или переменную `NOMIS_MODEL_PATH` и перезапусти сервис.
-
-### Новый веб-стек (MVP Foundations → UX Core)
-
-В `apps/api` и `apps/web` лежит свежий стек для GPTChat-подобного интерфейса.
-
-1. `pip install -r requirements.txt`
-2. Экспортируй окружение LLM (пример):
-   ```bash
-   export LLM_URL=http://127.0.0.1:8010/v1
-   export NOMIS_MODEL=nomis
-   export NOMIS_BACKEND_MODE=proxy  # embedded — для офлайн-заглушки
-   export NOMIS_MAX_STREAM_SECONDS=180
-   export NOMIS_MAX_COMPLETION_CHARS=16000
-   ```
-3. `cd apps/api && alembic upgrade head && uvicorn app.main:app --reload --host 0.0.0.0 --port 8081`
-4. `cd apps/web && npm install && NEXT_PUBLIC_NOMIS_API=http://localhost:8081 npm run dev`
-
-Получишь Next.js-приложение с левой колонкой чатов, лентой сообщений (markdown+кодовые блоки, копирование), композером с drag&drop вложениями, панелью настроек и живым стримингом через `/v1/chat/completions` (SSE). Бэкенд проксирует OpenAI/llama.cpp совместимый API, сохраняет сообщения, экспорт/импорт JSONL и полнотекстовый поиск.
-
-Для текстового диалога без HTTP используй `python3 -m boot.chat_console` (или скрипт `python3 run_nomis.py`). Запуск строится на `service/chat_api`: `start_session()` возвращает словарь с `session_id` и первым ответом, `send_message(session_id, text)` классифицирует команды, прогоняет NomisBrain и отдаёт структурированный ответ, `end_session(session_id)` фиксирует закрытие в `memory/session_active.txt`. Команды `:status`, `:backup`, `:debug on/off`, `:exit` работают через этот слой и не засоряют Continuum, а обычные реплики продолжают вести историю отношений. Запрос `memory/...` (даже с опечатками) возвращает краткую сводку слоя памяти и логируется как `memory-request`/`memory-report`. В normal-режиме Nomis озвучивает ответы тёплым голосом, а при включённом debug выдаёт полный внутренний контекст без лишних записей в Continuum.
-
-## Голос
-
-Nomis говорит через `voice/speech_out.speak_text(text, privacy_mode=False)`: в обычном диалоге голос тёплый, а сервисные подтверждения (`:status`, `:backup`, `:debug on/off`) используют `privacy_mode=True`, чтобы не зачитывать пути и внутренние детали. Путь `voice/speech_in.capture_and_transcribe()` оставлен заглушкой под будущий ASR — голос Архитектора и текстовые команды идут из одного источника воли.
-
-## Локальная Python-сессия
-
-Если нужен прямой программный доступ, работай через `service/chat_api`:
-
-```python
-from service import chat_api
-
-session = chat_api.start_session()
-session_id = session['session_id']
-print(session['reply']['text_for_architect'])
-reply = chat_api.send_message(session_id, 'привет, Nomis! focus: уточнить план')
-print(reply['text_for_architect'])
-chat_api.end_session(session_id)
-```
-
-Ответы возвращаются в едином формате (type, text_for_architect, voice_text, voice_privacy, continuum_logged, debug_mode, extras), поэтому любой фронт может отображать их одинаково. Для низкоуровневой работы с NomisBrain по-прежнему доступен `interfaces/chat_loop`, но основной слой общения — chat_api.
-
-## HTTP-интерфейс
-
-| Метод/URL                           | Описание |
-|------------------------------------|----------|
-| `POST /process`                    | Синхронный ответ `{ "ok": true, "text": ... }` |
-| `POST /process/sse`                | Потоковый ответ (SSE, событие `delta` содержит `token`) |
-| `GET  /memory/recent?n=10`         | Последние записи памяти |
-| `GET  /memory/search?q=...&k=5`    | Поиск по FTS/LIKE |
-| `GET  /chat`                       | Встроенный web-чат (отправляет JSON на `/process`) |
-| `GET  /ready`                      | Состояние: модель, длина ленты, degraded-статус |
-
-### Nomis-Web (GPTChat UI)
-
-Новый веб-стек (`apps/api` + `apps/web`) даёт полноценный GPTChat-подобный UX, поверх REST/SSE API:
-
-| Метод/URL                                 | Описание |
-|------------------------------------------|----------|
-| `GET /api/chats` / `POST /api/chats`     | CRUD диалогов (SQLite, auto-save) |
-| `POST /api/chats/{id}/messages`          | SSE-стрим (`chunk`/`done`), проксирует `LLM_URL` (`/v1/chat/completions`) |
-| `POST /api/chats/{id}/messages?sync=1`   | Синхронное выполнение (для скриптов/тестов) |
-| `POST /api/files` / `GET /api/files/{id}`| Вложения (drag&drop в UI, превью image/md/pdf) |
-| `GET /api/chats/{id}/search?q=...`       | FTS5 поиск с подсветкой (`snippet`, `bm25`) |
-| `GET /api/chats/{id}/export` / `POST /import` | JSONL экспорт/импорт |
-| `GET /api/models` / `GET|PATCH /api/settings` | Модели, дефолты сессии |
-| `POST /api/tools/files.read`             | Извлечение текста из вложений (txt/md/pdf), выдаёт чанки для RAG |
-| `POST /api/tools/browse`                 | Безопасный предпросмотр https-страниц (html/text, кэш, allowlist) |
-| `GET /api/metrics`                       | Последние события стрима/запросов (JSON) |
-| `GET /api/health/{live,ready,upstream}`  | Жив/готов/апстрим LLM |
-
-### Observability
-
-FastAPI-приложение включает `RequestLogMiddleware`: для каждого запроса пишется JSON (
-`rid`, `path`, `status`, `ms`) и в ответ добавляется `x-request-id`. Можно подключить
-собственный `logging.ini`, чтобы писать в `logs/web.jsonl` или отправлять в `journald`.
-SSE-стримы логируют длительность и оценку токенов; `/api/metrics` отдаёт последние события.
-
-### Hotkeys
-
-* **Enter** — отправить, **Shift+Enter** — новая строка.
-* **Esc / Stop** — прерывание генерации (AbortController + `/cancel`).
-* **Ctrl/⌘+L** — фокус композера, **Ctrl/⌘+K** — поиск в чате.
-
-Фронт (`apps/web`) работает на Next.js 14 (App Router), Zustand, Tailwind. Он стримит токены, рендерит markdown/код с кнопкой «Copy», поддерживает drag&drop вложения, правую панель настроек, тёмную/светлую темы, хоткеи и кнопки Stop/Retry.
-
-> **SSE-порог**. Поведение стрима регулируют переменные `NOMIS_SSE_MIN_EMIT_CHARS` и `NOMIS_SSE_MAX_LATENCY` (с запасными именами `NOMIS_STREAM_MIN_EMIT`, `NOMIS_STREAM_MAX_LATENCY`). По умолчанию 40 символов / 0.20 секунды.
-
-## Примеры
+Frontend:
 
 ```bash
-# обычный JSON-ответ
-curl -s http://127.0.0.1:8090/process \
-  -H 'Content-Type: application/json' \
-  -d '{"text":"привет, Nomis"}' | jq .
-
-# потоковый ответ
-curl -N http://127.0.0.1:8090/process/sse \
-  -H 'Content-Type: application/json' \
-  -d '{"text":"расскажи о памяти"}' \
-  | sed -n '1,20p'
-
-# память
-curl -s 'http://127.0.0.1:8090/memory/recent?n=5' | jq .
-curl -s 'http://127.0.0.1:8090/memory/search?q=Nomis&k=3' | jq .
+make e2e            # npm ci && npm run lint для web
 ```
 
-#### Browse /api/tools/browse
+Docker-сборки:
 
-```python skip
->>> import requests
->>> payload = {
-...     'url': 'https://example.com/docs',
-...     'mode': 'text',
-...     'max_bytes': 50000,
-... }
->>> resp = requests.post('http://127.0.0.1:8081/api/tools/browse', json=payload, timeout=5)
->>> data = resp.json()
->>> data['cached'], data['status'], data['preview'][:40]
-(False, 200, 'Example Domain This domain is for use')
+```bash
+make docker-build
+make docker-up
+make docker-health
+make docker-down
 ```
 
-## Что нового в ядре
+Перед пушем:
 
-### `core/brain.py`
-- Класс `NomisBrain` собирает персональный контекст через `memory/store.py`, подмешивает последние блоки из `memory/condensed_history.jsonl` и возвращает ответ вместе с draft-записью для Continuum.
-- Класс `Brain` продолжает обслуживать LLaMA через llama_cpp для режимов с потоковой генерацией.
+- `make health` (native)
+- `make docker-health` (compose)
 
-### `memory/store.py`
-- Даёт стабильный API: `load_identity()`, `append_continuum()`, `load_focus()/save_focus()`.
-- Работает поверх простых файлов (`persona_memory.json`, `continuum_log.jsonl`, `working_context.json`) без внешних сервисов.
+Оба должны вернуть «здоровый» организм.
 
-### `llm_engine/runner.py`
-- Собирает системный и пользовательский промпт, приклеивает вырезки памяти и делегирует выбранному backend'у.
-- По умолчанию использует заглушку `_StubBackend`, но можно указать `NOMIS_LLM_BACKEND=package.Class`.
+### GitHub Actions
 
-### `interfaces/chat_loop.py`
-- Локальный диалоговый цикл: `start_session()` проговаривает роли, `user_input()` пишет обе реплики в Continuum и обновляет рабочий контекст.
+В `.github/workflows/ci.yml` два основных job’а:
 
-### `self_audit/check_identity.py`
-- Сравнивает заявленный голос из `persona_memory.json` с последними записями Continuum, проверяет тишину (60 минут) и формирует `policy_status`; отчёт `intent="self-audit"` попадает в Continuum и `memory/self_audit_last.txt`.
-- Фиксирует эскалации: если Nomis пытается затронуть охраняемую область без разрешения, пометка отражается в отчёте.
+- Python lint + pytest для `apps/api`
+- Next.js build + lint (`apps/web`, node 20)
 
-### `core/policy.py`
-- Описывает охраняемые зоны и экспортирует `raise_escalation(action)`, который логирует попытку критического действия, обновляет `self_audit_last.txt` и ждёт явного решения Архитектора.
+### Теги/релизы
+
+- текущая версия лежит в `VERSION`
+- `make release-tag` создаёт тег `v$(VERSION)` и пушит в origin
+- `make release-notes` готовит `RELEASE_NOTES.md` для описания релиза
+
+### Деплой docker-compose на хост
+
+```bash
+docker compose pull
+docker compose up -d
+make docker-health
+```
+
+## Tests
+
+**Smoke (быстро, <5 c):**
+
+- `python -m pytest tests/test_imports.py -q`
+- `python -m pytest tests/test_migrations_sqlite.py -q`
+
+Эти проверки ловят регрессии импорта (LLM/mind_loop) и миграции SQLite.
+
+**Полный набор:**
+
+- `PYTEST_TIMEOUT=60 python -m pytest tests -q` — может занять заметно дольше и в ограниченных средах упираться в лимит по времени.
+- `make test` (backend) и `make e2e` (web) повторяют CI-пайплайн.
+- Точечные API-тесты: `python -m pytest apps/api/tests/test_mind_loop_continuum.py -q` и `python -m pytest apps/api/tests/test_messages_sync_patch.py -q`.
+
+Bootstrap: `apps/api/tests/conftest.py` добавляет корень репозитория в `sys.path`, поэтому `from apps.api...` работает из любой директории тестов.
+
+## PyTest timeout
+
+`pytest-timeout` уже подключён (`pytest.ini` задаёт `--timeout=5`). Сам плагин регистрирует аргумент `--timeout`, поэтому мы держим отдельный флаг `--nomis-timeout` как запасной случай, когда плагина нет (например, в минимальных окружениях). В обычных сценариях увеличивай лимит через env:
+
+```bash
+PYTEST_TIMEOUT=60 python -m pytest tests -q
+```
+
+Можно экспортировать переменную один раз (`export PYTEST_TIMEOUT=60`). Так мы избегаем конфликта опций и сохраняем fallback `--nomis-timeout` только для окружений без pytest-timeout.
+
+---
+
+## Legacy стек: run_local и /process
+
+⚠️ Этот режим — legacy однопроцессный стек (`run_local.sh` + `interfaces/service.py`, эндпоинты `/process`).  
+Для канонического стека Nomis-Web используй `make up` / `make health` и эндпоинты `/api/chats`, `/api/nomis/house`, `/api/metrics`, `/api/health/*`.
+
+Быстрый запуск legacy-ядра:
+
+```bash
+export NOMIS_HOST=0.0.0.0
+export NOMIS_ALLOW_ORIGIN=*
+
+conda activate dml-env
+./run_local.sh
+```
+
+Это поднимает brain + память + HTTP на `http://127.0.0.1:8090` (embedded) и даёт старые эндпоинты (`/process`, `/memory/*` и т.д.).
+
+---
+
+## Nomis-Web API (канон)
+
+### Основные REST/SSE-эндпоинты
+
+**Чаты**
+
+- `GET /api/chats`, `POST /api/chats` — CRUD диалогов (SQLite)
+- `POST /api/chats/{id}/messages` — SSE-стрим (`event: chunk`, поля `delta`, `finished`)
+- `POST /api/chats/{id}/messages?sync=1` — синхронный запрос (для скриптов/тестов)
+- `POST /api/chats/{chat_id}/messages/{assistant_id}/regen` — пересборка ответа
+- `POST /api/chats/{chat_id}/messages/{message_id}/cancel` — отмена генерации
+- `POST /api/chats/{chat_id}/end` — завершение сессии, `extras.naura_exit_actions`
+
+**Файлы / RAG**
+
+- `POST /api/files` — upload
+- `GET /api/files/{id}` — загрузка/просмотр
+- `POST /api/tools/files.read` — извлечь текст из вложений
+- `GET /api/chats/{id}/retrieve` — поиск по FTS5-чанкам
+
+**Поиск / экспорт**
+
+- `GET /api/chats/{id}/search?q=...` — FTS5 поиск по сообщениям
+- `GET /api/chats/{id}/export`, `POST /api/chats/import` — JSONL export/import
+
+**Промпты**
+
+- `GET/POST/PUT/DELETE /api/prompts` — CRUD системных промптов
+
+**Observability / здоровье**
+
+- `GET /api/metrics` — сырые метрики
+- `GET /api/health/{live,ready,upstream}`
+- `GET /api/nomis/house` — Дом Номиса
+
+UI (`apps/web`) даёт GPTChat-подобный интерфейс: список чатов, поиск, тёмная/светлая тема, Retry/Stop и хоткеи (Enter, Shift+Enter, Esc).
+
+---
+
+## Organism core — в двух словах
+
+- `service/conversation_engine.py` — сердце общения:
+  - собирает системный контекст (DNA, климат, память, RAG)
+  - вызывает Naura
+  - выбирает backend (через `service/backend_policy.py` + `llm_engine/runner.py`)
+  - пишет события в Continuum и Дом Номиса
+
+- `llm_engine/runner.py`:
+  - склеивает системный + пользовательский промпт
+  - делегирует в выбранный backend (embedded, proxy, ollama, локальный)
+  - пишет backend в metadata/House
+
+- `core/brain.py` / `core/consciousness.py`:
+  - историческое ядро, эксперименты со слоями (base/reflective/meta/archetype)
+  - в Nomis-Web выступает как расширение, а не основной путь
+
+- `memory/store.py`:
+  - единая точка доступа к файлам памяти (persona, continuum, working_context и др.)
+
+- `self_audit/`:
+  - self-audit голоса/состояния; nightly-health контуры
+
+- `core/policy.py`:
+  - политика (guard-зоны, escalations, Anti-idol)
+
+---
 
 ## Память и данные
 
-- `memory/persona_memory.json` — идентичность, миссия, ценности и голос Nomis; обновляется только осознанно.
-- `memory/continuum_log.jsonl` — непрерывная хроника с полями `timestamp/source/summary/intent/decision`.
-- `memory/working_context.json` — текущий фокус, следующий шаг и заметки; `chat_loop` автоматически обновляет и нормализует его (без дубликатов, максимум 10 заметок).
-- `memory/session_active.txt` — отметки о запуске/завершении живых сессий и итог self-audit.
-- `memory/condensed_history.jsonл` — смысловые сводки (time_range, key_events, emotional_tone, open_threads, condensed_at) для быстрого восстановления траектории без чтения всего Continuum.
-- `memory/todos.json` — текущие обещания и задачи, которые Nomis напоминает через `:status`.
-- `memory/backup_manifest.json` — журнал ручных капсул памяти: timestamp, имя архива, включённые слои и состояние `policy_ok` на момент съёмки.
-- `memory/architect_profile.json` — контракт с Архитектором; обновляется только через `save_architect_profile(explicit=True)`.
-- `memory/store.py` — единая точка для загрузки/сохранения этих слоёв.
-- `python3 core/memory.py --stats --limit 5` проверяет состояние SQLite; `--reindex` пересобирает FTS после изменений схемы.
+Основные файлы:
 
-## Советы контрибьюторам
+- `memory/persona_memory.json` — идентичность, миссия, ценности и голос Nomis
+- `memory/continuum_log.jsonl` — непрерывная хроника (события, решения, свитки)
+- `memory/working_context.json` — текущий фокус, хвост задач, «куда сейчас смотрим»
+- `memory/condensed_history.jsonl` — сжатая история (эпизоды, темы, открытые нити)
+- `memory/todos.json` — активные обещания/задачи
+- `memory/architect_profile.json` — контракт с Архитектором
+- `memory/lineage.jsonl` — родословная/эволюционные шаги (DNA)
+- `apps/storage/nomis_web.db` — чаты, сообщения, файлы, FTS5
+- `memory/store.py` — канонический API для чтения/записи этих слоёв
 
-- Стиль: PEP 8, `snake_case`, импорты относительно пакетов. Shell-скрипты держим POSIX, имена с дефисом.
-- Тесты: минимум `python3 -m pytest -q`. Если трогаешь память/агентов — обнови фикстуры в `tests/fixtures/`.
-- Документация: все изменения в архитектуре или API отражай в `docs/ARCHITECTURE.md` и `AGENTS.md`.
-- Коммиты: `verb scope: кратко`, в теле — что проверял (`curl`, `pytest`, `/chat`).
-- Самоаудит: при крупном обновлении голоса запусти `python -m self_audit.check_identity`, чтобы записать отчёт о тоне.
-- Если Nomis сообщает о «дрейфе связи» — это телеметрия из `core/state.get_internal_state()`: предупреждение звучит один раз за сессию, продолжать диалог безопасно.
+---
 
-## Где читать дальше
+## Для инженеров и внешних агентов
 
-- `docs/ARCHITECTURE.md` — поток данных, HTTP интерфейс, настройки окружения.
-- `AGENTS.md` — чек-лист для контрибудторов.
-- `docs/ROADMAP.md` — открытые задачи и планы эволюции.
+Если ты — Codex, Monday, локальный Nomis или человек-инженер, и тебя сюда позвали:
 
-### WSL: быстрые проверки
+1) Найди живую копию (обычно `/root/nomis_project`).
+2) Посмотри лог-хвосты:
+
+```bash
+tail -n 80 logs/api.log
+tail -n 80 logs/llm.log 2>/dev/null || echo "нет llm.log"
+tail -n 80 logs/nomis_web.log 2>/dev/null || echo "нет nomis_web.log"
+```
+
+3) Запусти:
+
+```bash
+make up
+make health
+```
+
+Если что-то падает — зафиксируй:
+
+- какую именно проверку рушит `make health`
+- что в `logs/api.log` / `logs/llm.log` рядом по времени
+
+---
+
+## Инварианты: ломать нельзя
+
+- Один канонический путь общения: `service/conversation_engine.py` ↔ `apps/api` ↔ `apps/web`.
+- SQLite и живые логи — только на ext4, не на `/mnt/c`.
+- Любые `metadata` → `json_safe()` перед сохранением.
+- Если LLM выдал текст — поток обязан завершиться `finished:true` (или честным `event: error` без чанков).
+- Не добавлять прямые вызовы к LLM в обход `conversation_bridge` / `llm_engine`, иначе Naura, память и Дом Номиса не увидят диалог.
+
+---
+
+## WSL: быстрые проверки
 
 - SSE молчит в браузере → проверь, что `NEXT_PUBLIC_NOMIS_API` указывает на Windows (`http://localhost:8081`), а не на WSL-loopback.
-- GGUF грузится медленно → увеличь `NOMIS_THREADS`, держи модель на SSD и, если нужно, подними `NOMIS_UPSTREAM_TTFB_SECONDS=60` для первого старта.
-- Порты заняты → `ss -ltnp | egrep ':3000|:8081|:8010'` и освободи конфликтующие процессы.
+- Модель GGUF грузится медленно → увеличь `NOMIS_THREADS`; при первом старте можно временно поднять `NOMIS_MAX_TTFB_SECONDS`.
+- Порты заняты → `ss -ltnp | egrep ':3000|:8081|:8010'` и убери конфликты.
+- `database is locked` / странный WAL → проверь, не лежит ли `storage/` на `/mnt/c`.
 
-Приятной работы с Nomis! Если расширяешь API, не забывай: `/chat` сразу почувствует изменения.
+---
+
+## Optional tooling: ark-codex
+
+`vendor/ark-codex` — опциональный tooling (на потом). Для запуска Nomis-Web не требуется. Локально ставится вручную и не коммитится (каталог уже в `.gitignore`):
+
+```bash
+./install_ark_codex.sh
+```
+
+---
+
+Приятной работы с Nomis.  
+Это не просто «ещё один чат-бот», а организм, который мы шаг за шагом приводим к устойчивой форме — и ты сейчас как раз помогаешь этому случиться.
