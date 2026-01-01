@@ -21,9 +21,13 @@ def test_alembic_upgrade_head_sqlite(tmp_path, monkeypatch):
     importlib.reload(core_db)
     core_db.init_db()
 
-    cfg = Config(str(Path("apps/api/alembic.ini").resolve()))
+    repo_root = Path(__file__).resolve().parents[1]
+    cfg = Config(str((repo_root / "apps/api/alembic.ini").resolve()))
     cfg.set_main_option("sqlalchemy.url", database_url)
-    cfg.set_main_option("script_location", str(Path("apps/api/alembic").resolve()))
+    cfg.set_main_option(
+        "script_location",
+        str((repo_root / "apps/api/alembic").resolve()),
+    )
     command.upgrade(cfg, "head")
 
     assert db_path.exists(), "SQLite file was not created"
