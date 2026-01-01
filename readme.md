@@ -25,9 +25,11 @@ Nomis — локальный когнитивный агент с двумя с�
 - [Быстрый старт: поднять Nomis-Web](#быстрый-старт-поднять-nomis-web)
 - [RAG и цитаты](#rag-и-цитаты)
 - [Naura, Дом Номиса и Anti-idol](#naura-дом-номиса-и-anti-idol)
+- [Pattern Patch (micro-action)](#pattern-patch-micro-action)
 - [Docker и reverse proxy (SSE)](#docker-и-reverse-proxy-sse)
 - [Безопасность и лимиты](#безопасность-и-лимиты)
 - [CI/CD и локальные проверки](#cicd-и-локальные-проверки)
+- [PyTest timeout](#pytest-timeout)
 - [Legacy стек: run_local и /process](#legacy-стек-run_local-и-process)
 - [Nomis-Web API (канон)](#nomis-web-api-канон)
 - [Organism core — в двух словах](#organism-core--в-двух-словах)
@@ -35,6 +37,7 @@ Nomis — локальный когнитивный агент с двумя с�
 - [Для инженеров и внешних агентов](#для-инженеров-и-внешних-агентов)
 - [Инварианты: ломать нельзя](#инварианты-ломать-нельзя)
 - [WSL: быстрые проверки](#wsl-быстрые-проверки)
+- [Optional tooling: ark-codex](#optional-tooling-ark-codex)
 
 ---
 
@@ -48,14 +51,20 @@ Nomis — локальный когнитивный агент с двумя с�
 WSL любит плодить клоны вроде `/mnt/c/nomis_project` и `/root/nomis_project`.
 
 - **Каноническая живая копия** — та, откуда запускаются `make up` и `make health` (обычно `/root/nomis_project`).
-- Рабочая БД (`storage/nomis_web.db`) и тестовые БД pytest должны жить **на ext4**, а не на `/mnt/c`, иначе:
+- Рабочая БД (`apps/storage/nomis_web.db`) и тестовые БД pytest должны жить **на ext4**, а не на `/mnt/c`, иначе:
   - `database is locked`
   - WAL/FS-баги
   - зависающие тесты
 
 Решение фиксируется тикетом **[OPS-WSL-01]** в `docs/roadmap.md` (Фаза 0.5).
 
-Рекомендация: `/mnt/c` использовать только как **архив/backup**, а все сервисы и SQLite держать на Linux FS (ext4).
+Рекомендация: `/mnt/c` использовать только как **архив/backup**, а все сервисы и SQLite держать на Linux FS (ext4). Быстрый пруф для живого API:
+
+```bash
+pid="$(pgrep -f 'uvicorn|gunicorn|apps/api' | head -n1)"
+for fd in /proc/"$pid"/fd/*; do readlink "$fd"; done 2>/dev/null | rg 'nomis_web\.db$' || true
+```
+> Примечание: `storage/nomis_web.db` может существовать как legacy/архив, но каноном считаем `apps/storage/nomis_web.db`; ориентируйся по открытым fd процесса API.
 
 ### 2) `metadata` → `json_safe()` перед сохранением
 
@@ -78,6 +87,8 @@ TypeError: Object of type set is not JSON serializable
 - `apps/api/app/services/llm.py` — сборка `metadata_blob`
 - `apps/api/app/routers/messages.py` — создание assistant-сообщения и `_save_assistant`
 - любые новые слои, которые пишут `metadata` или `nomis_extras`
+
+Дополнительный инвариант: пустая `metadata` `{}` должна сохраняться как `'{}'` (не `NULL`), иначе enrichment может исчезать.
 
 Цель Фазы 0.5: в `logs/api.log` больше нет `Object of type set is not JSON serializable`, а тест
 `apps/api/tests/test_messages_metadata_jsonsafe.py` — зелёный.
@@ -208,7 +219,7 @@ curl -s "http://$API_HOST:$API_PORT/api/metrics" | head -n 3
 `/api/files` и `POST /api/tools/files.read` (через `apps/api/app/services/files.py`):
 
 - режут вложения на чанки
-- пишут их в SQLite `storage/nomis_web.db` (таблицы `files`, `file_chunks`, `file_chunks_fts`)
+- пишут их в SQLite `apps/storage/nomis_web.db` (таблицы `files`, `file_chunks`, `file_chunks_fts`)
 - валидируют MIME и размер
 - пересчитывают SHA256, переиспользуют дубликаты
 
@@ -276,6 +287,24 @@ pytest apps/api/tests/test_messages_citations.py
 - `tests/test_loki_anti_idol.py`
 - `tests/test_chat_session_lifecycle.py::test_anti_idol_policy_logged`
 - `apps/api/tests/test_nomis_house.py`
+
+## Pattern Patch (micro-action)
+
+Nomis может добавлять «микро-действие» в ответ, выбирая его из SQLite-таблицы `pattern_patch` (`apps/storage/nomis_web.db`).
+
+- Инжектится в `messages.metadata.nomis_extras.mind_loop.patch.*` (микродействие, `patch_id`, `auto_thought`, `patch_thought`) и дублируется плоским полем `patch_micro_action`.
+- Kill-switch: `NOMIS_PATTERN_PATCH_DISABLE=1` отключает lookup без перезапуска кода.
+- Проверка:
+
+```bash
+sqlite3 -header -column apps/storage/nomis_web.db \
+"select created_at,
+        json_extract(metadata,'$.nomis_extras.mind_loop.patch.micro_action') as micro_action
+ from messages
+ where role='assistant'
+ order by datetime(created_at) desc
+ limit 5;"
+```
 
 ---
 
@@ -436,6 +465,16 @@ docker compose up -d
 make docker-health
 ```
 
+## PyTest timeout
+
+`pytest-timeout` уже подключён (`pytest.ini` задаёт `--timeout=5`). Если нужно больше времени для SSE/stream тестов или дебага, расширяй границу так:
+
+```bash
+python -m pytest tests -q --timeout=60
+```
+
+Можно добавить `export PYTEST_ADDOPTS="--timeout=60 --maxfail=1"`, чтобы флаг применялся ко всем локальным прогонам и совпадал с CI-профилем.
+
 ---
 
 ## Legacy стек: run_local и /process
@@ -535,7 +574,7 @@ UI (`apps/web`) даёт GPTChat-подобный интерфейс: списо
 - `memory/todos.json` — активные обещания/задачи
 - `memory/architect_profile.json` — контракт с Архитектором
 - `memory/lineage.jsonl` — родословная/эволюционные шаги (DNA)
-- `storage/nomis_web.db` — чаты, сообщения, файлы, FTS5
+- `apps/storage/nomis_web.db` — чаты, сообщения, файлы, FTS5
 - `memory/store.py` — канонический API для чтения/записи этих слоёв
 
 ---
@@ -586,6 +625,15 @@ make health
 
 ---
 
+## Optional tooling: ark-codex
+
+`vendor/ark-codex` — опциональный tooling (на потом). Для запуска Nomis-Web не требуется. Локально ставится вручную и не коммитится (каталог уже в `.gitignore`):
+
+```bash
+./install_ark_codex.sh
+```
+
+---
+
 Приятной работы с Nomis.  
 Это не просто «ещё один чат-бот», а организм, который мы шаг за шагом приводим к устойчивой форме — и ты сейчас как раз помогаешь этому случиться.
-
