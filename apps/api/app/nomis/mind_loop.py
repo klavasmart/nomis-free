@@ -77,13 +77,13 @@ class MindLoop:
         if density == "dense" and meta_level:
             patch = Patch(
                 pattern_name="overdense_meta",
-                micro_action="сжать мысль до одного конкретного шага",
+                micro_action=None,
                 auto_thought="мысли слишком расплывчаты",
             )
         elif self._sounds_over_serious(lowered, prompt):
             patch = Patch(
                 pattern_name="over_serious",
-                micro_action="подчеркнуть поддержку и ясность",
+                micro_action=None,
                 auto_thought="напряжение заметно, стоит смягчить",
             )
 
