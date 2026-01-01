@@ -160,6 +160,42 @@ metadata["citations"].
 
 Доки говорят: «Канонический RAG — SQLite+FTS5» (FAISS либо отдельно, либо как legacy/optional).
 
+[CORE/PATCH-01] Pattern Patch / micro_action injection
+
+Цель: Nomis-Web тянет микро-действие из `pattern_patch` и честно отражает его в ответах (sync/SSE) и Continuum.
+
+Статус: **DONE (Pattern Patch v1)** — таблица `pattern_patch` лежит в `apps/storage/nomis_web.db`, генератор ответов инжектит `micro_action`, `patch_id`, `auto_thought`, `patch_thought` в `messages.metadata.nomis_extras.mind_loop.patch.*` и плоское поле `patch_micro_action`, kill-switch `NOMIS_PATTERN_PATCH_DISABLE=1`. Покрыто `apps/api/tests/test_messages_sync_patch.py` (паритет sync/SSE) и ручной SQL-проверкой из README.
+
+Файлы:
+
+apps/api/app/routers/messages.py (SSE + sync ответы)
+
+apps/api/app/services/llm.py (metadata blob)
+
+apps/storage/nomis_web.db (таблица `pattern_patch`)
+
+Критерии:
+
+SSE-чанки и sync-ответы содержат одинаковый `mind_loop.patch.*`, UI/Дом Номиса видят micro_action, README описывает SQL-проверку и kill-switch.
+
+[CORE/OPS-JSON-01] json_safe + пустая metadata ≠ NULL
+
+Цель: любые `metadata` сохраняются в JSON без ошибок сериализации, даже когда payload пуст.
+
+Статус: **DONE (Metadata persistence v1)** — перед записью используется `json_safe()`, пустой dict сохраняется как `'{}'`, чтобы enrichment-слои (mind_loop/patch/route) не пропадали. Покрыто `apps/api/tests/test_messages_metadata_jsonsafe.py`, README фиксирует инвариант.
+
+Файлы:
+
+apps/api/app/services/llm.py (json_safe metadata_blob)
+
+apps/api/app/routers/messages.py (assistant insert / SSE)
+
+docs/realization_status_v0.2.md, README.md
+
+Критерии:
+
+В логах/CI нет `Object of type set is not JSON serializable`, а пустая `metadata` сохраняется как `'{}'` и читается downstream-слоями без fallback.
+
 Фаза 3. LLM-слой и Ollama как гражданин первого класса — P1
 
 Цель: Subject Adapter + runner → гибкий выбор backend (HTTP, Local, Ollama), без рассинхрона.
@@ -380,3 +416,21 @@ README.md
 Критерии:
 
 Любой новый участник, прочитав README + ARCHITECTURE + INDEX, получает одинаковую и не противоречащую реальности картину.
+
+[DOC/ARK-01] Пометить ark-codex как optional tooling
+
+Цель: явно зафиксировать, что `vendor/ark-codex` — дополнительный инструмент, который ставится вручную и не требуется для базового Nomis-Web.
+
+Статус: **🟨 OPTIONAL (manual install)** — README и docs/realization_status_v0.2.md помечают ark-codex как «оставлено на потом», установка происходит вручную через `./install_ark_codex.sh`, в канонический стек (make up/make health) он не входит.
+
+Файлы:
+
+vendor/ark-codex/**
+
+install_ark_codex.sh
+
+README.md, docs/realization_status_v0.2.md
+
+Критерии:
+
+Документация подчёркивает optional-статус и ручную установку, а операционные ритуалы Nomis-Web не ссылаются на ark-codex как обязательный компонент.

@@ -124,13 +124,13 @@ Naura — слой, который отслеживает состояние ч�
 | **Sensory**    | Сырые восприятия последнего часа | `storage/entries.jsonl`, свежие записи в `memory/continuum_log.jsonl`    |
 | **Working**    | Контекст активной сессии         | `memory/working_context.json`, хвостовые заметки `memory/todos.json`     |
 | **Episodic**   | Диалоги, события, решения        | `memory/retrieval.sqlite` (`entries`), `continuum_log.jsonl`             |
-| **Semantic**   | Сжатые знания и концепты         | `memory/condensed_history.jsonl`, семантика чатов и файлов в SQLite (`storage/nomis_web.db`, FTS5 `file_chunks` и сообщения) |
+| **Semantic**   | Сжатые знания и концепты         | `memory/condensed_history.jsonl`, семантика чатов и файлов в SQLite (`apps/storage/nomis_web.db`, FTS5 `file_chunks` и сообщения; `storage/nomis_web.db` остаётся как архив) |
 | **Procedural** | Навыки, рецепты, сценарии        | `agents/`, `scripts/`, `memory/tasks.py`                                 |
 | **Archetypal** | Паттерны поведения архетипов     | `memory/persona_memory.json`, `memory/architect_profile.json`            |
 
 `core/memory.py` и `memory/store.py` предоставляют API для чтения/записи; изменения структуры фиксируются в журнале мутаций (DNA).
 
-> Примечание: ранние эксперименты с FAISS-индексами сохранены в истории, но каноническая реализация RAG для Nomis-Web — это SQLite + FTS5 (файлы/чанки в `storage/nomis_web.db`, таблицы `files`, `file_chunks`, `file_chunks_fts`). `apps/api/app/services/files.py` режет вложения на чанки, `/api/chats/{id}/retrieve` делает `MATCH`/`snippet`/`bm25`, а `service/context_provider` и `core/subject_adapter` назначают источникам индексы `[n]` и прокидывают `citations` в `service/conversation_engine` → `apps/api`. Тесты `apps/api/tests/test_retrieve_api.py` и `apps/api/tests/test_messages_citations.py` закрепляют эти контракты.
+> Примечание: ранние эксперименты с FAISS-индексами сохранены в истории, но каноническая реализация RAG для Nomis-Web — это SQLite + FTS5 (файлы/чанки в `apps/storage/nomis_web.db`, таблицы `files`, `file_chunks`, `file_chunks_fts`; `storage/nomis_web.db` может существовать как legacy/backup). `apps/api/app/services/files.py` режет вложения на чанки, `/api/chats/{id}/retrieve` делает `MATCH`/`snippet`/`bm25`, а `service/context_provider` и `core/subject_adapter` назначают источникам индексы `[n]` и прокидывают `citations` в `service/conversation_engine` → `apps/api`. Тесты `apps/api/tests/test_retrieve_api.py` и `apps/api/tests/test_messages_citations.py` закрепляют эти контракты.
 
 ### Naura, backend routing и Дом Номиса
 
@@ -221,7 +221,7 @@ archetype_weights:
 
 ### API (FastAPI) — `apps/api`
 
-* `app/main.py` — сервис, хранит чаты в SQLite (`storage/nomis_web.db`).
+* `app/main.py` — сервис, хранит чаты в SQLite (`apps/storage/nomis_web.db`, legacy архивы могут жить в `storage/`).
 * Чат‑эндпоинты: `/api/chats`, `/api/chats/{id}/messages` (REST + SSE), `POST /api/chats/{id}/end` (завершить сессию, получить `extras.naura_exit_actions`).
   Поток: Server‑Sent Events (`chunk`/`done`/`error`), ping каждые *N* секунд, ранние ретраи до первого токена, метрики `ms_ttfb/chunks/finish/retry_count`.
 * **Prompts**: `/api/prompts` (CRUD), выбор системного промпта per‑chat.

@@ -73,7 +73,7 @@
 - **Prompts/Settings**: Snapshot current tables to JSON and reinsert; both are small enough for `INSERT ... ON CONFLICT DO UPDATE` scripts.
 
 ## Operational Notes
-- Default SQLite path: `settings.database_url` (env `DATABASE_URL` or `SQLITE_DB`) resolves to `storage/nomis_web.db`; `apps/api/app/core/db.py:13-26` shows resolution and PRAGMAs. Keep this file symlinked if running on WSL so Windows paths don’t leak.
+- Default SQLite path: `settings.database_url` (env `DATABASE_URL` or `SQLITE_DB`) resolves to `apps/storage/nomis_web.db` (старый `storage/nomis_web.db` допустим как архив/backup); `apps/api/app/core/db.py:13-26` показывает резолв и PRAGMA. Держите файл на ext4/WSL Linux FS, а не на `/mnt/c`.
 - Continuum event DB lives at `memory/continuum.db`; ensure the repo has write permission. `memory/store.MEMORY_ROOT` also keeps JSONL logs (`memory/store.py:40-320`).
 - Environment knobs: `SQLITE_TIMEOUT`, `READINESS_MODE`, `NOMIS_WEB_MAX_UPLOAD_MB`, etc., propagate via `/etc/nomis.env` and `apps/api/app/core/config.py`.
 

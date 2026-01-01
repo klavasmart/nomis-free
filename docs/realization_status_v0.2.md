@@ -43,6 +43,13 @@
 
 Статус: **CANONICAL (primary interface)** — это Nomis-Web v0.4.x (LLM backend ↔ FastAPI ↔ Next.js ↔ Дом Номиса).
 
+#### Pattern Patch и metadata-инварианты
+
+- ✅ Pattern Patch injection: ответы обогащаются `messages.metadata.nomis_extras.mind_loop.patch.*` (`micro_action`, `patch_id`, `auto_thought`, `patch_thought`) из таблицы `pattern_patch` (`apps/storage/nomis_web.db`); при необходимости lookup выключается `NOMIS_PATTERN_PATCH_DISABLE=1`.
+- ✅ Persistence: пустая `metadata` `{}` сохраняется как `'{}'` (не `NULL`) поверх `json_safe()`, чтобы enrichment-слои (mind_loop/patch/route) не пропадали. Покрыто `apps/api/tests/test_messages_metadata_jsonsafe.py`.
+- ✅ Sync + async `/api/chats/{id}/messages` возвращают patch extras единообразно; regression-тест `apps/api/tests/test_messages_sync_patch.py` подтверждает попадание micro_action и `patch_id` в обоих режимах.
+- 🟨 Optional tooling: `vendor/ark-codex` отмечен как manual-install через `./install_ark_codex.sh` и остаётся вне обязательного Nomis-Web стека.
+
 ### 🧠 Metacognition v0.1
 
 `service/chat_api.py` теперь оценивает уверенность каждого ответа: `_estimate_confidence` учитывает тон фразы, наличие RAG/команд и отрицательные маркеры, а `_make_response` и Continuum получают одинаковое `confidence` (0–1). Self-audit читает последние окна через `core/metacognition.analyze_state`, фиксирует `metacognition_state` (`stable`, `drift`, `overconfident`, `uncertain`) и пишет его в Continuum, Дом Номиса и `start_session` extras. `/api/nomis/house` отдаёт этот state, вычисляет timeline (confidence + prediction_error), а `NomisHousePanel` показывает sparkline и подсказку (например, «нужно сверить факты», «ритм уверен»). Добавлен `scripts/metacognition_probe.py` — утилита, которая прогоняет фиксированные промпты, собирает ответы с confidence/prediction_error и сохраняет отчёт в `logs/metacognition/`, чтобы отслеживать, какие задачи Nomis считает сложными между фазами.

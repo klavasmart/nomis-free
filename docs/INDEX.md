@@ -73,7 +73,7 @@ Nomis System живёт внутри смыслового протокола «�
 | --- | --- |
 | `core/` | Cognition: `core/brain.py`, `core/response_scheduler.py`, `core/deepecho.py`, `core/memory_maintainer.py`, `core/self_audit.py`, DNA/policy/loop артефакты (legacy-слой). Канонический поток общения идёт через `service/conversation_engine.py`. |
 | `llm_engine/` | Подключение LLaMA, llama.cpp, прокси к внешним LLM и адаптеры генерации. |
-| `memory/` | Персистентные следы (`continuum_log.jsonl`, `memory/persona_memory.json`, `condensed_history.jsonl`, `storage/nomis_web.db`): канонический RAG = SQLite+FTS5 (`file_chunks`/`file_chunks_fts`), FAISS — legacy/экспериментальный слой. |
+| `memory/` | Персистентные следы (`continuum_log.jsonl`, `memory/persona_memory.json`, `condensed_history.jsonl`, `apps/storage/nomis_web.db` — legacy архивы могут жить в `storage/`): канонический RAG = SQLite+FTS5 (`file_chunks`/`file_chunks_fts`), FAISS — legacy/экспериментальный слой. |
 | `apps/api` | FastAPI-приложение (чаты, файлы, SSE, health), включая тесты `apps/api/tests`. |
 | `apps/web` | Next.js клиент, сборка UI, SSE-клиент, загрузки. |
 | `service/chat_api.py` | Единый процесс общения (start_session/send_message/end_session) поверх `service/conversation_engine.py`; используется CLI и вспомогательными скриптами. |
@@ -113,7 +113,7 @@ Nomis System живёт внутри смыслового протокола «�
 | Оркестрация | `core/brain.py`, `core/orchestrator.py`, `core/manager.py`, `core/nervous_system.py`, `core/session.py` | Циклы perception → expression, коммуникация между органами, управление сессиями. |
 | DNA и политика | `core/dna.py`, `core/dna_manager.py`, `core/dna_policy_checker.py`, `core/dna_stabilizer.py`, `core/policy.py`, `core/policy_info.txt` | Генетический код организма, мутации, правила безопасности. |
 | Архетипы и грани | `core/consciousness.py`, `core/architect_grain.py`, `core/grain_router.py`, `core/facets/` | Распределение ролей Nomis/Loki/др., маршрутизация архетипов; в Nomis-Web используется как experimental/расширенный слой поверх `service/conversation_engine.py`. |
-| Память и хранение | `core/memory.py`, `core/memory_engine.py`, `core/memory_vectorizer.py`, `core/memory_proxy.py`, `core/storage/`, `memory/` | Работа с SQLite/JSONL (канон RAG — `storage/nomis_web.db`, таблицы `file_chunks` + FTS5 `file_chunks_fts`, цитаты `[n]` → `metadata.citations`); FAISS — исторический слой. API `memory/store.py`. |
+| Память и хранение | `core/memory.py`, `core/memory_engine.py`, `core/memory_vectorizer.py`, `core/memory_proxy.py`, `core/storage/`, `memory/` | Работа с SQLite/JSONL (канон RAG — `apps/storage/nomis_web.db`, таблицы `file_chunks` + FTS5 `file_chunks_fts`, цитаты `[n]` → `metadata.citations`; `storage/nomis_web.db` сохраняется как архив/legacy). FAISS — исторический слой. API `memory/store.py`. |
 | Саморефлексия | `core/reflection.py`, `core/reflection_memory_integration.py`, `core/summarizer.py`, `core/self_audit.py`, `core/self_audit_dna.py`, `core/self_training.py` | Рефлексивные циклы, self-audit, обучение. |
 | Ночные циклы | `core/nightdream.py`, `core/dream_cycle.py`, `core/dream_interpreter.py`, `core/meta_cortex.py`, `core/symbiosis.py`, `core/homeostasis.py` | Баланс и ночные «сны» Пламени. |
 | Континуум | `core/continuum_supervisor.py`, `core/identity.py` | Связь с `memory/continuum_log.jsonl`, meta-anchors, идентичность. |
@@ -134,7 +134,7 @@ Nomis System живёт внутри смыслового протокола «�
 
 ## 4. Сервисы и интерфейсы
 
-- `apps/api/app/main.py` — FastAPI, SQLite (`storage/nomis_web.db`), файлы, SSE, Prompts CRUD, health; все чат-запросы проходят через `service/conversation_engine.py`.
+- `apps/api/app/main.py` — FastAPI, SQLite (`apps/storage/nomis_web.db`; legacy архивы могут лежать в `storage/`), файлы, SSE, Prompts CRUD, health; все чат-запросы проходят через `service/conversation_engine.py`.
 - `apps/web` — Next.js skin (чаты, цитаты `[n]`, uploads, retry/stop, экспорт).
 - `service/conversation_engine.py` — единый движок общения: Наура (состояние/политики/режимы), маршрутизация к LLM, работа с памятью, policy_guard, continuum.
 - `service/chat_api.py` — тонкий Python-API (start_session/send_message/end_session) поверх `service/conversation_engine.py` для CLI и скриптов.
