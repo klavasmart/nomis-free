@@ -29,6 +29,7 @@ Nomis — локальный когнитивный агент с двумя с�
 - [Docker и reverse proxy (SSE)](#docker-и-reverse-proxy-sse)
 - [Безопасность и лимиты](#безопасность-и-лимиты)
 - [CI/CD и локальные проверки](#cicd-и-локальные-проверки)
+- [Tests](#tests)
 - [PyTest timeout](#pytest-timeout)
 - [Legacy стек: run_local и /process](#legacy-стек-run_local-и-process)
 - [Nomis-Web API (канон)](#nomis-web-api-канон)
@@ -465,15 +466,22 @@ docker compose up -d
 make docker-health
 ```
 
+## Tests
+
+- Backend smoke: `python -m pytest tests -q`
+- Фокус на миграциях: `pytest tests/test_migrations_sqlite.py -q`
+- CI parity: `make test` (backend) и `make e2e` (web)
+- Для долгих SSE/stream сценариев выставляй ENV: `PYTEST_TIMEOUT=60 python -m pytest tests -q`
+
 ## PyTest timeout
 
-`pytest-timeout` уже подключён (`pytest.ini` задаёт `--timeout=5`). Если нужно больше времени для SSE/stream тестов или дебага, расширяй границу так:
+`pytest-timeout` уже подключён (`pytest.ini` задаёт `--timeout=5`). Сам плагин регистрирует аргумент `--timeout`, поэтому мы держим отдельный флаг `--nomis-timeout` как запасной случай, когда плагина нет (например, в минимальных окружениях). В обычных сценариях увеличивай лимит через env:
 
 ```bash
-python -m pytest tests -q --timeout=60
+PYTEST_TIMEOUT=60 python -m pytest tests -q
 ```
 
-Можно добавить `export PYTEST_ADDOPTS="--timeout=60 --maxfail=1"`, чтобы флаг применялся ко всем локальным прогонам и совпадал с CI-профилем.
+Можно экспортировать переменную один раз (`export PYTEST_TIMEOUT=60`). Так мы избегаем конфликта опций и сохраняем fallback `--nomis-timeout` только для окружений без pytest-timeout.
 
 ---
 

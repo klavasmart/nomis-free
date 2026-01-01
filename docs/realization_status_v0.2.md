@@ -252,8 +252,8 @@ Nomis перейдёт к **осознанной эволюции** и **ког�
 - `tests/test_daycycle.py` — smoke daycycle (subprocess подменён), гарантирует
   отсутствие `nomis_core` в ежедневном цикле и запись отчёта.
 
-> Pytest: `pytest tests/test_core_brain.py tests/test_self_audit_engine.py tests/test_response_scheduler.py tests/test_daycycle.py -q`
-> (предупреждения PytestCache/Swig можно игнорировать; возникают из-за ограничений FS).
+> Tests: `python -m pytest tests/test_core_brain.py tests/test_self_audit_engine.py tests/test_response_scheduler.py tests/test_daycycle.py -q`
+> При длинных SSE/stream сценариях выставляйте `PYTEST_TIMEOUT=60` (плагин pytest-timeout владеет `--timeout`, поэтому отдельный флаг `--nomis-timeout` оставлен лишь как fallback, когда плагина нет). Предупреждения PytestCache/Swig можно игнорировать — это ограничения FS.
 
 ### Next Steps
 
