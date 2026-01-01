@@ -66,27 +66,28 @@ def read_chat(chat_id: str) -> ChatDetail:
             "SELECT * FROM messages WHERE chat_id=? ORDER BY datetime(created_at) ASC",
             (chat_id,),
         ).fetchall()
-    return ChatDetail(
-        id=chat_data["id"],
-        title=chat_data["title"],
-        archived=bool(chat_data["archived"]),
-        created_at=chat_data["created_at"],
-        updated_at=chat_data["updated_at"],
-        system_prompt=chat_data.get("system_prompt"),
-        messages=[
-            MessageRead(
-                id=m["id"],
-                parent_id=m.get("parent_id"),
-                role=m["role"],
-                status=m.get("status", "ok"),
-                content=m["content"],
-                created_at=m["created_at"],
-                attachments=json.loads(m["attachments"]) if m["attachments"] else [],
-                metadata=json.loads(m["metadata"]) if m["metadata"] else None,
-            )
-            for m in messages
-        ],
-    )
+        message_rows = [dict(m) for m in messages]
+        return ChatDetail(
+            id=chat_data["id"],
+            title=chat_data["title"],
+            archived=bool(chat_data["archived"]),
+            created_at=chat_data["created_at"],
+            updated_at=chat_data["updated_at"],
+            system_prompt=chat_data.get("system_prompt"),
+            messages=[
+                MessageRead(
+                    id=m["id"],
+                    parent_id=m.get("parent_id"),
+                    role=m["role"],
+                    status=m.get("status", "ok"),
+                    content=m["content"],
+                    created_at=m["created_at"],
+                    attachments=json.loads(m["attachments"]) if m.get("attachments") else [],
+                    metadata=json.loads(m["metadata"]) if m.get("metadata") else None,
+                )
+                for m in message_rows
+            ],
+        )
 
 
 @router.patch("/{chat_id}", response_model=ChatRead)
