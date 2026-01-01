@@ -5,7 +5,6 @@ import pytest
 conversation_engine_module = pytest.importorskip(
     "service.conversation_engine",
     reason="Conversation engine module is required",
-    allow_module_level=True,
 )
 
 

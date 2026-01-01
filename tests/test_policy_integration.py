@@ -6,7 +6,6 @@ from memory import store as memory_store
 conversation_engine = pytest.importorskip(
     "service.conversation_engine",
     reason="Conversation engine module is required",
-    allow_module_level=True,
 )
 
 
