@@ -15,6 +15,22 @@ Nomis — локальный когнитивный агент с двумя с�
 - Подробный разбор потоков данных, органов и “сознания”: `docs/ARCHITECTURE.md`
 - Статус реализации и фаз: `docs/roadmap.md` (в т.ч. Фаза 0.5 «Заземление организма») и `docs/realization_status_v0.2.md`
 
+## Реализовано сейчас (snapshot)
+
+- Одна SQLite БД `apps/storage/nomis_web.db` обслуживает CLI/API/UI; `storage/nomis_web.db` допустим как архив. Проверка: `pgrep -f 'uvicorn|apps/api'` → `readlink /proc/$pid/fd/* | rg nomis_web`.
+- `messages.metadata` сохраняется через `json_safe()` (см. `apps/api/app/services/llm.py`), пустые dict’ы сериализуются как `'{}'`, поэтому mind_loop/patch/route не пропадают.
+- Pattern Patch активен: Nomis тянет `micro_action`, `patch_id`, `auto_thought`, `patch_thought` из `pattern_patch` (`apps/storage/nomis_web.db`) и пробрасывает их в `messages.metadata.nomis_extras.mind_loop.patch.*`; kill-switch — `NOMIS_PATTERN_PATCH_DISABLE=1`.
+- PyTest использует `pytest-timeout`; стандартный способ увеличить лимит — `PYTEST_TIMEOUT=60 python -m pytest tests -q`. Флаг `--nomis-timeout` остался только как fallback, если плагина нет.
+- `apps/api/tests/conftest.py` добавляет корень репозитория в `sys.path`, так что `from apps.api...` работает даже при запуске внутри `apps/api/tests`.
+
+## Recent changes (Dec 2025)
+
+- Канонический путь к SQLite обновлён до `apps/storage/nomis_web.db` во всех инструкциях.
+- Описан Pattern Patch + SQL-проверка и kill-switch.
+- Метаданные сообщений больше не превращают `{}` в `NULL`.
+- PyTest инструкции переключены на `PYTEST_TIMEOUT=60` + fallback `--nomis-timeout` (без конфликта с плагином).
+- Тесты автоматически видят пакет `apps` благодаря bootstrap’у в `apps/api/tests/conftest.py`.
+
 Ниже — практическое руководство и реальный reality-check на **2025-12-07**.
 
 ---
@@ -242,6 +258,19 @@ curl -s "http://$API_HOST:$API_PORT/api/metrics" | head -n 3
 ```bash
 pytest apps/api/tests/test_retrieve_api.py
 pytest apps/api/tests/test_messages_citations.py
+```
+
+## Persistence & DB path
+
+- Канонический путь для Nomis-Web: `apps/storage/nomis_web.db`. `storage/nomis_web.db` может существовать как архив/legacy (например, старые дампы) и не участвует в runtime.
+- Конфигурация: `NOMIS_WEB_DATABASE_URL=sqlite:///apps/storage/nomis_web.db` (см. `/etc/nomis.env` и `apps/api/app/core/config.py`). При запуске `make up` env-sync подставляет именно этот DSN.
+- Быстрая проверка: `pid="$(pgrep -f 'uvicorn|apps/api' | head -n1)"; for fd in /proc/$pid/fd/*; do readlink "$fd"; done 2>/dev/null | rg nomis_web\.db` показывает открытый файл API.
+- Пустые `metadata {}` сохраняются как `'{}'` (через `json_safe()`) перед вставкой сообщения; `NULL` запрещён, иначе mind_loop/patch/route пропадут.
+- Для ручной диагностики:
+
+```bash
+sqlite3 apps/storage/nomis_web.db \
+  "SELECT chat_id, status, json_type(metadata) FROM messages ORDER BY created_at DESC LIMIT 5;"
 ```
 
 ---
@@ -472,6 +501,7 @@ make docker-health
 - Фокус на миграциях: `pytest tests/test_migrations_sqlite.py -q`
 - CI parity: `make test` (backend) и `make e2e` (web)
 - Для долгих SSE/stream сценариев выставляй ENV: `PYTEST_TIMEOUT=60 python -m pytest tests -q`
+- Bootstrap: `apps/api/tests/conftest.py` добавляет корень репозитория в `sys.path`, поэтому `from apps.api...` работает из любой директории тестов.
 
 ## PyTest timeout
 
