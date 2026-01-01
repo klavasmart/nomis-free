@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:  # pragma: no cover
 
 def pytest_addoption(parser):  # pragma: no cover - CLI shim
     parser.addoption(
-        "--timeout",
+        "--nomis-timeout",
         action="store",
         default=None,
         help="Compatibility shim when pytest-timeout is unavailable",
