@@ -84,3 +84,8 @@ open-codex/
 vendor/ark-codex/
 
 /vendor/ark-codex/
+
+# runtime event logs
+/memory/events.jsonl
+/storage/agent_events.jsonl
+/storage/continuum_log.jsonl

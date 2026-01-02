@@ -28,13 +28,13 @@ class Event:
 
 
 def _ensure_event_log() -> Path:
-    root = Path("memory")
+    root = Path("storage")
     root.mkdir(parents=True, exist_ok=True)
-    return root / "events.jsonl"
+    return root / "agent_events.jsonl"
 
 
 def _ensure_continuum_log() -> Path:
-    root = Path("memory")
+    root = Path("storage")
     root.mkdir(parents=True, exist_ok=True)
     return root / "continuum_log.jsonl"
 
@@ -59,7 +59,7 @@ def _write_event_log(event: Event) -> None:
 
 def _write_continuum_log(event_obj: dict[str, Any]) -> None:
     """
-    Write a CONTRACTS v0.1 Continuum event to memory/continuum_log.jsonl.
+    Write a CONTRACTS v0.1 Continuum event to storage/continuum_log.jsonl.
     Strictly validates via contracts_v0_1.ContinuumEvent (Pydantic v2).
     """
     # Lazy import to avoid hard dependency during module import.
