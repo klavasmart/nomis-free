@@ -559,14 +559,6 @@ async def generate_sync(
     context_hits = _prepare_context(chat_id, params, meta, user_text)
     metadata_blob = _build_metadata(context_hits)
     composed_system_prompt = _resolve_system_prompt_text(chat_id, params)
-    if MODE == "embedded":
-        text = "".join(_embedded_generator(user_text))
-        _save_assistant(assistant_id, text, metadata_blob)
-        _record_metrics(
-            chat_id, meta, started, 0.0, 1, len(text), "stop", "embedded-sync", 0
-        )
-        return text
-
     payload = _build_payload(
         user_text,
         params,
@@ -576,18 +568,34 @@ async def generate_sync(
     payload["stream"] = False
     payload["messages"] = _prepend_system(payload["messages"], composed_system_prompt)
 
-    reply = conversation_bridge.process_sync_message(
-        {"id": chat_id, "system_prompt": composed_system_prompt},
-        user_text,
-        params=params,
-        meta=meta,
-    )
-    text = (
-        reply.get("text_for_architect")
-        or reply.get("text")
-        or reply.get("reply")
-        or _fallback_direct_response(user_text)
-    )
+    try:
+        reply = conversation_bridge.process_sync_message(
+            {"id": chat_id, "system_prompt": composed_system_prompt},
+            user_text,
+            params=params,
+            meta=meta,
+        )
+    except Exception:
+        reply = {}
+
+    if not isinstance(reply, dict) or not reply:
+        if MODE == "embedded":
+            text = "".join(_embedded_generator(user_text))
+            _save_assistant(assistant_id, text, metadata_blob)
+            _record_metrics(
+                chat_id, meta, started, 0.0, 1, len(text), "stop", "embedded-sync", 0
+            )
+            return text
+        reply = {}
+    if "text_for_architect" in reply:
+        text = reply.get("text_for_architect") or ""
+    elif "text" in reply:
+        text = reply.get("text") or ""
+    elif "reply" in reply:
+        text = reply.get("reply") or ""
+    else:
+        text = _fallback_direct_response(user_text)
+    text = reply.get("text_for_architect") or text
     extras = reply.get("extras") or {}
     if not isinstance(extras, dict):
         extras = {}
