@@ -7,7 +7,7 @@ import logging
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterable, MutableSequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any, Optional
@@ -42,7 +42,9 @@ def _ensure_continuum_log() -> Path:
 def _write_event_log(event: Event) -> None:
     payload = json.dumps(
         {
-            "timestamp": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "timestamp": datetime.now(timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z"),
             "type": event.type,
             "payload": event.payload,
             "tags": list(event.tags),
@@ -176,4 +178,3 @@ class NervousSystem:
 
 
 __all__ = ["Event", "NervousSystem"]
-

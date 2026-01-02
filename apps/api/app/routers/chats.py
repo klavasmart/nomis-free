@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 import json
 
@@ -44,7 +44,7 @@ def list_chats(archived: bool | None = Query(default=None)) -> list[ChatRead]:
 def create_chat(payload: ChatCreate) -> ChatRead:
     chat_id = str(uuid4())
     title = (payload.title or "Новый диалог").strip() or "Новый диалог"
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     with get_connection() as conn:
         conn.execute(
             "INSERT INTO chats (id, title, archived, created_at, updated_at) VALUES (?, ?, 0, ?, ?)",
@@ -106,7 +106,7 @@ def update_chat(chat_id: str, payload: ChatUpdate) -> ChatRead:
         system_prompt = chat.get("system_prompt")
         if payload.system_prompt is not None:
             system_prompt = payload.system_prompt.strip() or None
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
         conn.execute(
             "UPDATE chats SET title=?, archived=?, system_prompt=?, updated_at=? WHERE id=?",
             (title, archived, system_prompt, now, chat_id),
@@ -126,7 +126,7 @@ def delete_chat(chat_id: str) -> dict:
 
 @router.post("/{chat_id}/fork")
 def fork_chat(chat_id: str, from_message_id: str | None = None) -> dict:
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     with get_connection() as conn:
         chat = conn.execute("SELECT * FROM chats WHERE id=?", (chat_id,)).fetchone()
         if not chat:

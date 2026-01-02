@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import AsyncIterator
 from uuid import uuid4
 
@@ -58,7 +58,7 @@ def _store_mode_message(
     content: str,
     attachments: list[dict] | None,
 ) -> str:
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     message_id = str(uuid4())
     with get_connection() as conn:
         conn.execute(
@@ -102,7 +102,7 @@ def _persist_assistant_message(message_id: str, content: str, metadata: dict | N
             (
                 stored,
                 metadata_blob,
-                datetime.utcnow().isoformat(),
+                datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
                 message_id,
             ),
         )
@@ -340,7 +340,7 @@ async def create_message(
     incoming_role, normalized_text = _normalize_input_text(payload.content or "")
     user_text = normalized_text
     message_request_id = payload.request_id or f"req_{uuid4().hex}"
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     force_sync = _truthy(sync) or request.headers.get('x-force-sync', '') == '1'
     accept_header = (request.headers.get('accept') or '').lower()
     wants_stream = ('text/event-stream' in accept_header) and not force_sync
@@ -597,7 +597,7 @@ def edit_message(chat_id: str, message_id: str, payload: MessageEdit) -> Message
         if row["role"] != "user":
             raise HTTPException(status_code=400, detail="Only user messages can be edited")
         metadata = _json_or(row["metadata"], {}) or {}
-        metadata["edited_at"] = datetime.utcnow().isoformat()
+        metadata["edited_at"] = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
         conn.execute(
             """
             UPDATE messages
