@@ -87,12 +87,16 @@ def process_sync_message(
         if params.get("naura_force_deep"):
             merged_meta.setdefault("naura_force_deep", params.get("naura_force_deep"))
     channel = merged_meta.get("channel") or handle.meta.get("channel") or "http_sync"
-    return conversation_engine.handle_message(
+    reply = conversation_engine.handle_message(
         handle,
         text,
         channel=channel,
         meta=merged_meta,
     )
+    if isinstance(reply, dict):
+        fallback = reply.get("text") or reply.get("reply") or ""
+        reply.setdefault("text_for_architect", fallback)
+    return reply
 
 
 def _chunk_text(text: str, chunk_size: int = 256) -> Iterable[str]:

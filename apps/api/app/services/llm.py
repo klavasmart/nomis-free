@@ -582,7 +582,12 @@ async def generate_sync(
         params=params,
         meta=meta,
     )
-    text = reply.get("text_for_architect") or reply.get("text") or ""
+    text = (
+        reply.get("text_for_architect")
+        or reply.get("text")
+        or reply.get("reply")
+        or _fallback_direct_response(user_text)
+    )
     extras = reply.get("extras") or {}
     if not isinstance(extras, dict):
         extras = {}
