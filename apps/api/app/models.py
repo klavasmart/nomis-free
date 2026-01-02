@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
+
+
+def utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Chat(SQLModel, table=True):
@@ -16,8 +20,8 @@ class Chat(SQLModel, table=True):
     archived: bool = Field(default=False)
     system_prompt: str | None = Field(default=None)
     meta: dict | None = Field(default=None, sa_column=Column(JSON))
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
-    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    created_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
+    updated_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
 
 
 class Message(SQLModel, table=True):
@@ -27,7 +31,7 @@ class Message(SQLModel, table=True):
     role: str = Field(default="user", max_length=32)
     status: str = Field(default="ok", max_length=32)
     content: str = Field(default="")
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    created_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
     attachments: list[dict] | None = Field(default=None, sa_column=Column(JSON))
     tool_calls: list[dict] | None = Field(default=None, sa_column=Column(JSON))
     token_usage: dict | None = Field(default=None, sa_column=Column(JSON))
@@ -46,14 +50,14 @@ class FileAsset(SQLModel, table=True):
     size: int = Field(default=0)
     sha256: str = Field(max_length=128)
     path: str
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    created_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
     meta: dict | None = Field(default=None, sa_column=Column(JSON))
 
 
 class Setting(SQLModel, table=True):
     key: str = Field(primary_key=True)
     value: dict | None = Field(default=None, sa_column=Column(JSON))
-    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
 
 
 class Prompt(SQLModel, table=True):
@@ -62,5 +66,5 @@ class Prompt(SQLModel, table=True):
     text: str
     tags: list[str] | None = Field(default=None, sa_column=Column(JSON))
     hotkey: str | None = Field(default=None, max_length=16)
-    created_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
-    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    created_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
+    updated_at: datetime = Field(default_factory=utcnow_naive, nullable=False)
